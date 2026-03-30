@@ -1,0 +1,69 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: exproof_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: exproof_db
+      POSTGRES_USER: exproof_admin
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-exproof_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - exproof_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U exproof_admin -d exproof_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: exproof_redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - exproof_network
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: exproof_api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://exproof_admin:${DB_PASSWORD:-exproof_dev_password}@postgres:5432/exproof_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change_this_secret_in_production}
+      NODE_ENV: development
+      API_PORT: 3001
+      ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:3002"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - exproof_network
+    volumes:
+      - ./apps/api:/app/apps/api
+      - ./packages:/app/packages
+    command: pnpm --filter @exproof/api dev
+
+networks:
+  exproof_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

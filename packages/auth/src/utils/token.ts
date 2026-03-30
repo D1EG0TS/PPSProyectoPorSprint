@@ -1,0 +1,53 @@
+import * as jose from 'jose';
+
+const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'secret');
+const ACCESS_TOKEN_EXPIRES = process.env.JWT_ACCESS_EXPIRES || '15m';
+const REFRESH_TOKEN_EXPIRES = process.env.JWT_REFRESH_EXPIRES || '7d';
+
+export interface TokenPayload {
+  sub: string;
+  email: string;
+  roleId: string;
+  roleLevel: number;
+  roleSlug: string;
+  permissions: string[];
+  type: 'access' | 'refresh';
+}
+
+export async function generateAccessToken(payload: Omit<TokenPayload, 'type'>): Promise<string> {
+  return new jose.SignJWT({ ...payload })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(ACCESS_TOKEN_EXPIRES)
+    .sign(JWT_SECRET);
+}
+
+export async function generateRefreshToken(payload: Omit<TokenPayload, 'type'>): Promise<string> {
+  return new jose.SignJWT({ ...payload })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(REFRESH_TOKEN_EXPIRES)
+    .sign(JWT_SECRET);
+}
+
+export async function verifyToken(token: string): Promise<TokenPayload> {
+  try {
+    const { payload } = await jose.jwtVerify(token, JWT_SECRET);
+    return payload as unknown as TokenPayload;
+  } catch {
+    throw new Error('Token inválido o expirado');
+  }
+}
+
+export function getAccessTokenExpiry(): number {
+  switch (ACCESS_TOKEN_EXPIRES) {
+    case '15m':
+      return 15 * 60;
+    case '30m':
+      return 30 * 60;
+    case '1h':
+      return 60 * 60;
+    default:
+      return 15 * 60;
+  }
+}

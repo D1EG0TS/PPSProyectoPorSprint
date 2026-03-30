@@ -1,0 +1,42 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: exproof_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: exproof_db
+      POSTGRES_USER: exproof_admin
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - exproof_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U exproof_admin -d exproof_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: exproof_redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - exproof_network
+
+networks:
+  exproof_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
