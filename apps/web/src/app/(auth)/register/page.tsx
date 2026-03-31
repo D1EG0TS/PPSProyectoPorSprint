@@ -1,16 +1,21 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { registerSchema, type RegisterInput } from '@exproof/schemas';
-import { authApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/auth.store';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { registerSchema, type RegisterInput } from "@exproof/schemas";
+import { authApi } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth.store";
+import { Button } from "@exproof/ui";
+import { Input } from "@exproof/ui";
+import { Label } from "@exproof/ui";
+import { PasswordInput } from "@exproof/ui";
+import { Alert, AlertDescription } from "@exproof/ui";
+import { AuthCard } from "@/components/auth/auth-card";
+import { Spinner } from "@exproof/ui";
 
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const response = await authApi.register(data) as {
+      const response = (await authApi.register(data)) as {
         success: boolean;
         data: {
           user: {
@@ -45,6 +50,7 @@ export default function RegisterPage() {
               slug: string;
               level: number;
             };
+            permissions?: string[];
           };
           tokens: {
             accessToken: string;
@@ -57,90 +63,121 @@ export default function RegisterPage() {
         login(
           {
             ...response.data.user,
-            permissions: [],
+            permissions: response.data.user.permissions || [],
           },
           response.data.tokens.accessToken,
-          response.data.tokens.refreshToken
+          response.data.tokens.refreshToken,
         );
-        router.push('/dashboard');
+        window.location.href = "/dashboard";
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al registrar');
+      setError(err instanceof Error ? err.message : "Error al registrar");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
-      <Card className="w-[400px]">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold text-center">Crear Cuenta</CardTitle>
-          <CardDescription className="text-center">Ingresa tus datos para registrarte</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <CardContent className="space-y-4">
-            {error && (
-              <div className="rounded-md bg-red-50 p-3 text-sm text-red-500">{error}</div>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4">
+      <AuthCard
+        title="Crear Cuenta"
+        description="Ingresa tus datos para registrarte"
+      >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <Alert variant="error">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            </motion.div>
+          )}
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">Nombre</Label>
+              <Input
+                id="firstName"
+                placeholder="Juan"
+                {...register("firstName")}
+                disabled={isLoading}
+                className="h-11"
+              />
+              {errors.firstName && (
+                <p className="text-sm text-destructive">
+                  {errors.firstName.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="lastName">Apellido</Label>
+              <Input
+                id="lastName"
+                placeholder="Pérez"
+                {...register("lastName")}
+                disabled={isLoading}
+                className="h-11"
+              />
+              {errors.lastName && (
+                <p className="text-sm text-destructive">
+                  {errors.lastName.message}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email">Correo electrónico</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="correo@ejemplo.com"
+              {...register("email")}
+              disabled={isLoading}
+              className="h-11"
+            />
+            {errors.email && (
+              <p className="text-sm text-destructive">{errors.email.message}</p>
             )}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">Nombre</Label>
-                <Input
-                  id="firstName"
-                  placeholder="Juan"
-                  {...register('firstName')}
-                  disabled={isLoading}
-                />
-                {errors.firstName && <p className="text-sm text-red-500">{errors.firstName.message}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Apellido</Label>
-                <Input
-                  id="lastName"
-                  placeholder="Pérez"
-                  {...register('lastName')}
-                  disabled={isLoading}
-                />
-                {errors.lastName && <p className="text-sm text-red-500">{errors.lastName.message}</p>}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="correo@ejemplo.com"
-                {...register('email')}
-                disabled={isLoading}
-              />
-              {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                {...register('password')}
-                disabled={isLoading}
-              />
-              {errors.password && <p className="text-sm text-red-500">{errors.password.message}</p>}
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Creando cuenta...' : 'Crear cuenta'}
-            </Button>
-            <p className="text-sm text-muted-foreground text-center">
-              ¿Ya tienes cuenta?{' '}
-              <a href="/login" className="text-primary hover:underline">
-                Inicia sesión
-              </a>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password">Contraseña</Label>
+            <PasswordInput
+              id="password"
+              placeholder="••••••••"
+              {...register("password")}
+              disabled={isLoading}
+              className="h-11"
+            />
+            {errors.password && (
+              <p className="text-sm text-destructive">
+                {errors.password.message}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Mínimo 12 caracteres, incluyendo mayúsculas, minúsculas, números y
+              símbolos
             </p>
-          </CardFooter>
+          </div>
+
+          <Button type="submit" className="w-full h-11" disabled={isLoading}>
+            {isLoading ? <Spinner size="sm" /> : "Crear cuenta"}
+          </Button>
+
+          <p className="text-center text-sm text-muted-foreground">
+            ¿Ya tienes cuenta?{" "}
+            <Link
+              href="/login"
+              className="text-primary hover:underline font-medium"
+            >
+              Inicia sesión
+            </Link>
+          </p>
         </form>
-      </Card>
+      </AuthCard>
     </div>
   );
 }

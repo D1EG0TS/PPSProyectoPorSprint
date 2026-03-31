@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
-import { hashPassword } from '@exproof/auth';
+import bcrypt from 'bcryptjs';
+
+const hashPassword = async (password: string) => bcrypt.hash(password, 12);
 
 const prisma = new PrismaClient();
 

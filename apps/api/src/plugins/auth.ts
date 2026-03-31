@@ -1,8 +1,8 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { verifyToken } from '@exproof/auth';
-import prisma from '@exproof/db';
+import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import { verifyToken } from "@exproof/auth";
+import prisma from "@exproof/db";
 
-declare module 'fastify' {
+declare module "fastify" {
   interface FastifyRequest {
     user?: {
       id: string;
@@ -16,79 +16,100 @@ declare module 'fastify' {
 }
 
 export async function authPlugin(fastify: FastifyInstance) {
-  fastify.decorateRequest('user', null);
+  fastify.decorateRequest("user", undefined);
 
-  fastify.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
-    // Skip auth for public routes
-    const publicRoutes = ['/health', '/auth/login', '/auth/register', '/auth/refresh', '/docs'];
-    if (publicRoutes.some((route) => request.url.startsWith(route))) {
-      return;
-    }
-
-    const authHeader = request.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      return reply.status(401).send({
-        success: false,
-        error: {
-          code: 'UNAUTHORIZED',
-          message: 'Token de autenticación requerido',
-        },
-      });
-    }
-
-    try {
-      const token = authHeader.substring(7);
-      const payload = await verifyToken(token);
-
-      if (payload.type !== 'access') {
-        throw new Error('Token inválido');
+  fastify.addHook(
+    "onRequest",
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      // Skip auth for public routes
+      const publicRoutes = [
+        "/health",
+        "/auth/login",
+        "/auth/register",
+        "/auth/refresh",
+        "/docs",
+      ];
+      if (publicRoutes.some((route) => request.url.startsWith(route))) {
+        return;
       }
 
-      // Verify user still exists and is active
-      const user = await prisma.user.findUnique({
-        where: { id: payload.sub },
-        include: {
-          role: {
-            include: {
-              permissions: {
-                include: { permission: true },
+      const authHeader = request.headers.authorization;
+      if (!authHeader?.startsWith("Bearer ")) {
+        return reply.status(401).send({
+          success: false,
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Token de autenticación requerido",
+          },
+        });
+      }
+
+      try {
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+
+        if (payload.type !== "access") {
+          throw new Error("Token inválido");
+        }
+
+        // Verify user still exists and is active
+        const user = await prisma.user.findUnique({
+          where: { id: payload.sub },
+          include: {
+            role: {
+              include: {
+                permissions: {
+                  include: { permission: true },
+                },
               },
             },
           },
-        },
-      });
+        });
 
-      if (!user || !user.isActive) {
-        throw new Error('Usuario no encontrado o inactivo');
+        if (!user || !user.isActive) {
+          throw new Error("Usuario no encontrado o inactivo");
+        }
+
+        request.user = {
+          id: user.id,
+          email: user.email,
+          roleId: user.roleId,
+          roleLevel: user.role.level,
+          roleSlug: user.role.slug,
+          permissions: user.role.permissions.map(
+            (rp) => `${rp.permission.module}:${rp.permission.action}`,
+          ),
+        };
+      } catch {
+        return reply.status(401).send({
+          success: false,
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Token inválido o expirado",
+          },
+        });
       }
+    },
+  );
+}
 
-      request.user = {
-        id: user.id,
-        email: user.email,
-        roleId: user.roleId,
-        roleLevel: user.role.level,
-        roleSlug: user.role.slug,
-        permissions: user.role.permissions.map((rp) => `${rp.permission.module}:${rp.permission.action}`),
-      };
-    } catch {
+export function requirePermission(permission: string) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
       return reply.status(401).send({
         success: false,
         error: {
-          code: 'UNAUTHORIZED',
-          message: 'Token inválido o expirado',
+          code: "UNAUTHORIZED",
+          message: "No autenticado",
         },
       });
     }
-  });
-}
 
-export async function requirePermission(permission: string) {
-  return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!request.user?.permissions.includes(permission)) {
+    if (!request.user.permissions.includes(permission)) {
       return reply.status(403).send({
         success: false,
         error: {
-          code: 'FORBIDDEN',
+          code: "FORBIDDEN",
           message: `Permiso requerido: ${permission}`,
         },
       });
@@ -96,14 +117,90 @@ export async function requirePermission(permission: string) {
   };
 }
 
-export async function requireMinLevel(maxLevel: number) {
+export function requirePermissions(...permissions: string[]) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (request.user && request.user.roleLevel > maxLevel) {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "No autenticado",
+        },
+      });
+    }
+
+    const missingPermissions = permissions.filter(
+      (perm) => !request.user!.permissions.includes(perm),
+    );
+
+    if (missingPermissions.length > 0) {
       return reply.status(403).send({
         success: false,
         error: {
-          code: 'FORBIDDEN',
-          message: `Nivel de rol insuficiente. Nivel requerido: ${maxLevel} o menor`,
+          code: "FORBIDDEN",
+          message: `Permisos requeridos: ${missingPermissions.join(", ")}`,
+        },
+      });
+    }
+  };
+}
+
+export function requireAnyPermission(...permissions: string[]) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "No autenticado",
+        },
+      });
+    }
+
+    const hasAnyPermission = permissions.some((perm) =>
+      request.user!.permissions.includes(perm),
+    );
+
+    if (!hasAnyPermission) {
+      return reply.status(403).send({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message: `Al menos uno de estos permisos es requerido: ${permissions.join(", ")}`,
+        },
+      });
+    }
+  };
+}
+
+export function requireModuleAccess(module: string, ...actions: string[]) {
+  const permissions = actions.map((action) => `${module}:${action}`);
+  return requirePermissions(...permissions);
+}
+
+export function requireAnyModuleAction(module: string, ...actions: string[]) {
+  const permissions = actions.map((action) => `${module}:${action}`);
+  return requireAnyPermission(...permissions);
+}
+
+export function requireMinLevel(minLevel: number) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "No autenticado",
+        },
+      });
+    }
+
+    if (request.user.roleLevel > minLevel) {
+      return reply.status(403).send({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message: `Nivel de rol insuficiente. Se requiere nivel ${minLevel} o superior`,
         },
       });
     }

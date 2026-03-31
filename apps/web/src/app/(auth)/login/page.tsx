@@ -1,16 +1,21 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { loginSchema, type LoginInput } from '@exproof/schemas';
-import { authApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/auth.store';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { loginSchema, type LoginInput } from "@exproof/schemas";
+import { authApi } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth.store";
+import { Button } from "@exproof/ui";
+import { Input } from "@exproof/ui";
+import { Label } from "@exproof/ui";
+import { PasswordInput } from "@exproof/ui";
+import { Alert, AlertDescription } from "@exproof/ui";
+import { AuthCard } from "@/components/auth/auth-card";
+import { Spinner } from "@exproof/ui";
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const response = await authApi.login(data.email, data.password) as {
+      const response = (await authApi.login(data.email, data.password)) as {
         success: boolean;
         data: {
           user: {
@@ -45,6 +50,7 @@ export default function LoginPage() {
               slug: string;
               level: number;
             };
+            permissions?: string[];
           };
           tokens: {
             accessToken: string;
@@ -57,68 +63,92 @@ export default function LoginPage() {
         login(
           {
             ...response.data.user,
-            permissions: (response as unknown as { data: { user: { permissions: string[] } } }).data.user.permissions || [],
+            permissions: response.data.user.permissions || [],
           },
           response.data.tokens.accessToken,
-          response.data.tokens.refreshToken
+          response.data.tokens.refreshToken,
         );
-        router.push('/dashboard');
+        window.location.href = "/dashboard";
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al iniciar sesión');
+      setError(err instanceof Error ? err.message : "Error al iniciar sesión");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
-      <Card className="w-[400px]">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold text-center">ExProof</CardTitle>
-          <CardDescription className="text-center">Ingresa tus credenciales para acceder</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <CardContent className="space-y-4">
-            {error && (
-              <div className="rounded-md bg-red-50 p-3 text-sm text-red-500">{error}</div>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4">
+      <AuthCard
+        title="ExProof"
+        description="Ingresa tus credenciales para acceder"
+      >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <Alert variant="error">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            </motion.div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="email">Correo electrónico</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="correo@ejemplo.com"
+              {...register("email")}
+              disabled={isLoading}
+              className="h-11"
+            />
+            {errors.email && (
+              <p className="text-sm text-destructive">{errors.email.message}</p>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="correo@ejemplo.com"
-                {...register('email')}
-                disabled={isLoading}
-              />
-              {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
-            </div>
-            <div className="space-y-2">
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
               <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                {...register('password')}
-                disabled={isLoading}
-              />
-              {errors.password && <p className="text-sm text-red-500">{errors.password.message}</p>}
+              <Link
+                href="/forgot-password"
+                className="text-sm text-primary hover:underline"
+              >
+                ¿Olvidaste tu contraseña?
+              </Link>
             </div>
-          </CardContent>
-          <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Iniciando sesión...' : 'Iniciar sesión'}
-            </Button>
-            <p className="text-sm text-muted-foreground text-center">
-              ¿No tienes cuenta?{' '}
-              <a href="/register" className="text-primary hover:underline">
-                Regístrate
-              </a>
-            </p>
-          </CardFooter>
+            <PasswordInput
+              id="password"
+              placeholder="••••••••"
+              {...register("password")}
+              disabled={isLoading}
+              className="h-11"
+            />
+            {errors.password && (
+              <p className="text-sm text-destructive">
+                {errors.password.message}
+              </p>
+            )}
+          </div>
+
+          <Button type="submit" className="w-full h-11" disabled={isLoading}>
+            {isLoading ? <Spinner size="sm" /> : "Iniciar sesión"}
+          </Button>
+
+          <p className="text-center text-sm text-muted-foreground">
+            ¿No tienes cuenta?{" "}
+            <Link
+              href="/register"
+              className="text-primary hover:underline font-medium"
+            >
+              Regístrate
+            </Link>
+          </p>
         </form>
-      </Card>
+      </AuthCard>
     </div>
   );
 }

@@ -23,9 +23,19 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  role          Role      @relation(fields: [roleId], references: [id])
-  sessions      Session[]
-  auditLogs     AuditLog[]
+  // Email verification
+  emailVerifiedAt        DateTime?
+  emailVerificationToken String?   @unique
+
+  // Two-factor authentication
+  twoFactorEnabled       Boolean   @default(false)
+  twoFactorSecret        String?
+
+  role           Role            @relation(fields: [roleId], references: [id])
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  passwordResets PasswordReset[]
+  emailVerifications EmailVerification[]
 
   @@index([email])
   @@index([roleId])
@@ -46,6 +56,47 @@ model Session {
   @@index([userId])
   @@index([refreshToken])
   @@index([expiresAt])
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model EmailVerification {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model FailedLogin {
+  id        String   @id @default(uuid())
+  email     String
+  ip        String?
+  attempts  Int      @default(1)
+  lockedAt  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([ip])
 }
 
 // ============================================================================

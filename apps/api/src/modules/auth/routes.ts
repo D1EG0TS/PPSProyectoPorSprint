@@ -1,14 +1,89 @@
-import { FastifyInstance } from 'fastify';
-import { loginHandler, registerHandler, logoutHandler, refreshHandler, meHandler } from './controller';
-import { loginSchema, registerSchema, refreshTokenSchema, logoutSchema } from '@exproof/schemas';
+import { FastifyInstance } from "fastify";
+import {
+  loginHandler,
+  registerHandler,
+  logoutHandler,
+  refreshHandler,
+  meHandler,
+  requestPasswordResetHandler,
+  confirmPasswordResetHandler,
+  revokeAllSessionsHandler,
+  listSessionsHandler,
+  revokeSessionHandler,
+} from "./controller";
+import {
+  verifyEmailHandler,
+  resendVerificationHandler,
+  setup2FAHandler,
+  verify2FAHandler,
+  disable2FAHandler,
+  get2FAStatusHandler,
+} from "./verification";
+import {
+  loginSchema,
+  registerSchema,
+  refreshTokenSchema,
+  logoutSchema,
+  requestPasswordResetSchema,
+  confirmPasswordResetSchema,
+  sessionIdParamSchema,
+  verifyEmailSchema,
+  resendVerificationSchema,
+  verify2FASchema,
+  disable2FASchema,
+} from "@exproof/schemas";
 
 export async function authRoutes(fastify: FastifyInstance) {
-  // Public routes
-  fastify.post('/login', { schema: { body: loginSchema } }, loginHandler);
-  fastify.post('/register', { schema: { body: registerSchema } }, registerHandler);
-  fastify.post('/refresh', { schema: { body: refreshTokenSchema } }, refreshHandler);
+  fastify.post("/login", { schema: { body: loginSchema } }, loginHandler);
+  fastify.post(
+    "/register",
+    { schema: { body: registerSchema } },
+    registerHandler,
+  );
+  fastify.post("/refresh", refreshHandler);
+  fastify.post(
+    "/password-reset/request",
+    { schema: { body: requestPasswordResetSchema } },
+    requestPasswordResetHandler,
+  );
+  fastify.post(
+    "/password-reset/confirm",
+    { schema: { body: confirmPasswordResetSchema } },
+    confirmPasswordResetHandler,
+  );
 
-  // Protected routes
-  fastify.post('/logout', { schema: { body: logoutSchema } }, logoutHandler);
-  fastify.get('/me', meHandler);
+  fastify.post("/logout", logoutHandler);
+  fastify.get("/me", meHandler);
+
+  fastify.get("/sessions", listSessionsHandler);
+  fastify.delete(
+    "/sessions/:id",
+    { schema: { params: sessionIdParamSchema } },
+    revokeSessionHandler,
+  );
+  fastify.post("/sessions/revoke-all", revokeAllSessionsHandler);
+
+  fastify.post(
+    "/email/verify",
+    { schema: { body: verifyEmailSchema } },
+    verifyEmailHandler,
+  );
+  fastify.post(
+    "/email/resend",
+    { schema: { body: resendVerificationSchema } },
+    resendVerificationHandler,
+  );
+
+  fastify.get("/2fa/status", get2FAStatusHandler);
+  fastify.post("/2fa/setup", setup2FAHandler);
+  fastify.post(
+    "/2fa/verify",
+    { schema: { body: verify2FASchema } },
+    verify2FAHandler,
+  );
+  fastify.post(
+    "/2fa/disable",
+    { schema: { body: disable2FASchema } },
+    disable2FAHandler,
+  );
 }

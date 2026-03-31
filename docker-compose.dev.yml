@@ -8,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: exproof_db
       POSTGRES_USER: exproof_admin
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-exproof_dev_password}
     ports:
       - "5432:5432"
     volumes:

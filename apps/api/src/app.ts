@@ -1,73 +1,108 @@
-import Fastify, { FastifyInstance } from 'fastify';
-import cors from '@fastify/cors';
-import rateLimit from '@fastify/rate-limit';
-import swagger from '@fastify/swagger';
-import swaggerUi from '@fastify/swagger-ui';
+import Fastify, { FastifyError, FastifyInstance } from "fastify";
+import cors from "@fastify/cors";
+import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import {
+  serializerCompiler,
+  validatorCompiler,
+  ZodTypeProvider,
+  jsonSchemaTransform,
+} from "fastify-type-provider-zod";
 
-import { authRoutes } from './modules/auth/routes';
-import { userRoutes } from './modules/users/routes';
-import { healthRoutes } from './modules/health/routes';
-import { authPlugin } from './plugins/auth';
+import { authRoutes } from "./modules/auth/routes";
+import { userRoutes } from "./modules/users/routes";
+import { healthRoutes } from "./modules/health/routes";
+import { auditRoutes } from "./modules/audit/routes";
+import { authPlugin } from "./plugins/auth";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
-      level: process.env.LOG_LEVEL || 'info',
+      level: process.env.LOG_LEVEL || "info",
     },
   });
 
-  // Register plugins
-  await app.register(cors, {
-    origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'],
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  const appWithProvider = app.withTypeProvider<ZodTypeProvider>();
+
+  await appWithProvider.register(cors, {
+    origin: (origin, callback) => {
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      const allowedPatterns = [
+        /^http:\/\/localhost(:\d+)?$/,
+        /^http:\/\/127\.0\.0\.1(:\d+)?$/,
+        /^http:\/\/10\.0\.2\.2(:\d+)?$/,
+        /^http:\/\/192\.168\.1\.\d{1,3}(:\d+)?$/,
+        /^http:\/\/172\.1[789]\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+      ];
+
+      if (allowedPatterns.some((pattern) => pattern.test(origin))) {
+        return callback(null, true);
+      }
+
+      callback(new Error("Origin no permitido"), false);
+    },
     credentials: true,
   });
 
-  await app.register(rateLimit, {
-    max: 100,
-    timeWindow: '1 minute',
+  await appWithProvider.register(cookie, {
+    secret:
+      process.env.COOKIE_SECRET || "my-cookie-secret-key-change-in-production",
+    parseOptions: {},
   });
 
-  await app.register(swagger, {
+  await appWithProvider.register(rateLimit, {
+    max: 100,
+    timeWindow: "1 minute",
+  });
+
+  await appWithProvider.register(swagger, {
+    transform: jsonSchemaTransform,
     openapi: {
       info: {
-        title: 'ExProof API',
-        description: 'Sistema de gestión empresarial',
-        version: '1.0.0',
+        title: "ExProof API",
+        description: "Sistema de gestión empresarial",
+        version: "1.0.0",
       },
       servers: [
         {
-          url: process.env.API_URL || 'http://localhost:3001',
-          description: 'Development',
+          url: process.env.API_URL || "http://localhost:3001",
+          description: "Development",
         },
       ],
     },
   });
 
-  await app.register(swaggerUi, {
-    routePrefix: '/docs',
+  await appWithProvider.register(swaggerUi, {
+    routePrefix: "/docs",
   });
 
-  // Custom plugins
-  await app.register(authPlugin);
+  await appWithProvider.register(authPlugin);
 
-  // Routes
-  await app.register(healthRoutes, { prefix: '/health' });
-  await app.register(authRoutes, { prefix: '/auth' });
-  await app.register(userRoutes, { prefix: '/users' });
+  await appWithProvider.register(healthRoutes, { prefix: "/health" });
+  await appWithProvider.register(authRoutes, { prefix: "/auth" });
+  await appWithProvider.register(userRoutes, { prefix: "/users" });
+  await appWithProvider.register(auditRoutes, { prefix: "/audit" });
 
-  // Global error handler
-  app.setErrorHandler((error, request, reply) => {
-    app.log.error(error);
+  appWithProvider.setErrorHandler((error: FastifyError, request, reply) => {
+    appWithProvider.log.error(error);
 
     if (error.validation) {
       return reply.status(400).send({
         success: false,
         error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Datos de entrada inválidos',
+          code: "VALIDATION_ERROR",
+          message: "Datos de entrada inválidos",
           details: error.validation.map((v) => ({
-            field: v.instancePath || v.params?.missingProperty || 'unknown',
-            message: v.message || 'Campo requerido',
+            field: v.instancePath || v.params?.missingProperty || "unknown",
+            message: v.message || "Campo requerido",
           })),
         },
       });
@@ -76,11 +111,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     return reply.status(error.statusCode || 500).send({
       success: false,
       error: {
-        code: error.code || 'INTERNAL_ERROR',
-        message: error.message || 'Error interno del servidor',
+        code: error.code || "INTERNAL_ERROR",
+        message: error.message || "Error interno del servidor",
       },
     });
   });
 
-  return app;
+  return appWithProvider;
 }

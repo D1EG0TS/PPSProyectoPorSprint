@@ -1,25 +1,41 @@
-import { FastifyRequest, FastifyReply } from 'fastify';
-import { createUserSchema, updateUserSchema, queryUserSchema, idParamSchema } from '@exproof/schemas';
-import type { CreateUserInput, UpdateUserInput, QueryUserInput } from '@exproof/schemas';
-import prisma from '@exproof/db';
-import { hashPassword } from '@exproof/auth';
+import { FastifyRequest, FastifyReply } from "fastify";
+import prisma from "@exproof/db";
+import { hashPassword } from "@exproof/auth";
 
-type ListRequest = FastifyRequest<{ Querystring: QueryUserInput }>;
-type GetRequest = FastifyRequest<{ Params: { id: string } }>;
-type CreateRequest = FastifyRequest<{ Body: CreateUserInput }>;
-type UpdateRequest = FastifyRequest<{ Params: { id: string }; Body: UpdateUserInput }>;
-type DeleteRequest = FastifyRequest<{ Params: { id: string } }>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RequestHandler = FastifyRequest<any>;
 
-export async function listUsersHandler(request: ListRequest, reply: FastifyReply) {
-  const { page = 1, limit = 20, search, roleId, isActive, sortBy = 'createdAt', sortOrder = 'desc' } = request.query;
+export async function listUsersHandler(
+  request: RequestHandler,
+  reply: FastifyReply,
+) {
+  const query = request.query as {
+    page?: number;
+    limit?: number;
+    search?: string;
+    roleId?: string;
+    isActive?: boolean;
+    sortBy?: string;
+    sortOrder?: "asc" | "desc";
+  };
+
+  const {
+    page = 1,
+    limit = 20,
+    search,
+    roleId,
+    isActive,
+    sortBy = "createdAt",
+    sortOrder = "desc",
+  } = query;
 
   const where: Record<string, unknown> = {};
 
   if (search) {
     where.OR = [
-      { email: { contains: search, mode: 'insensitive' } },
-      { firstName: { contains: search, mode: 'insensitive' } },
-      { lastName: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: "insensitive" } },
+      { firstName: { contains: search, mode: "insensitive" } },
+      { lastName: { contains: search, mode: "insensitive" } },
     ];
   }
 
@@ -35,7 +51,9 @@ export async function listUsersHandler(request: ListRequest, reply: FastifyReply
     prisma.user.count({ where }),
     prisma.user.findMany({
       where,
-      include: { role: { select: { id: true, name: true, slug: true, level: true } } },
+      include: {
+        role: { select: { id: true, name: true, slug: true, level: true } },
+      },
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { [sortBy]: sortOrder },
@@ -61,8 +79,11 @@ export async function listUsersHandler(request: ListRequest, reply: FastifyReply
   });
 }
 
-export async function getUserHandler(request: GetRequest, reply: FastifyReply) {
-  const { id } = request.params;
+export async function getUserHandler(
+  request: RequestHandler,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
 
   const user = await prisma.user.findUnique({
     where: { id },
@@ -81,8 +102,8 @@ export async function getUserHandler(request: GetRequest, reply: FastifyReply) {
     return reply.status(404).send({
       success: false,
       error: {
-        code: 'USER_NOT_FOUND',
-        message: 'Usuario no encontrado',
+        code: "USER_NOT_FOUND",
+        message: "Usuario no encontrado",
       },
     });
   }
@@ -94,13 +115,24 @@ export async function getUserHandler(request: GetRequest, reply: FastifyReply) {
     success: true,
     data: {
       ...userWithoutPassword,
-      permissions: user.role.permissions.map((rp) => `${rp.permission.module}:${rp.permission.action}`),
+      permissions: user.role.permissions.map(
+        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+      ),
     },
   });
 }
 
-export async function createUserHandler(request: CreateRequest, reply: FastifyReply) {
-  const { email, password, firstName, lastName, roleId } = request.body;
+export async function createUserHandler(
+  request: RequestHandler,
+  reply: FastifyReply,
+) {
+  const { email, password, firstName, lastName, roleId } = request.body as {
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+    roleId: string;
+  };
 
   // Check if email exists
   const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -108,8 +140,8 @@ export async function createUserHandler(request: CreateRequest, reply: FastifyRe
     return reply.status(409).send({
       success: false,
       error: {
-        code: 'EMAIL_EXISTS',
-        message: 'El email ya está registrado',
+        code: "EMAIL_EXISTS",
+        message: "El email ya está registrado",
       },
     });
   }
@@ -138,9 +170,17 @@ export async function createUserHandler(request: CreateRequest, reply: FastifyRe
   });
 }
 
-export async function updateUserHandler(request: UpdateRequest, reply: FastifyReply) {
-  const { id } = request.params;
-  const data = request.body;
+export async function updateUserHandler(
+  request: RequestHandler,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    firstName?: string;
+    lastName?: string;
+    roleId?: string;
+    isActive?: boolean;
+  };
 
   const user = await prisma.user.update({
     where: { id },
@@ -159,8 +199,11 @@ export async function updateUserHandler(request: UpdateRequest, reply: FastifyRe
   });
 }
 
-export async function deleteUserHandler(request: DeleteRequest, reply: FastifyReply) {
-  const { id } = request.params;
+export async function deleteUserHandler(
+  request: RequestHandler,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
 
   // Soft delete
   await prisma.user.update({
@@ -170,6 +213,6 @@ export async function deleteUserHandler(request: DeleteRequest, reply: FastifyRe
 
   return reply.send({
     success: true,
-    message: 'Usuario eliminado correctamente',
+    message: "Usuario eliminado correctamente",
   });
 }
