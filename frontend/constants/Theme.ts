@@ -5,7 +5,7 @@ import { Layout } from './Layout';
 
 // Base properties shared between themes
 const baseTheme = {
-  roundness: Layout.borderRadius.md,
+  roundness: 12,
   animation: {
     scale: 1.0,
   },

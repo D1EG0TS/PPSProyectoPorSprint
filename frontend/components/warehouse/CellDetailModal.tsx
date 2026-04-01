@@ -108,11 +108,11 @@ export function CellDetailModal({
             </Text>
           </View>
 
-          {cell.metadata && Object.keys(cell.metadata).length > 0 && (
+          {cell.cell_metadata && Object.keys(cell.cell_metadata).length > 0 && (
             <View style={styles.row}>
               <Text variant="labelMedium" style={styles.label}>Metadatos</Text>
               <View style={styles.metadataContainer}>
-                {Object.entries(cell.metadata).map(([key, value]) => (
+                {Object.entries(cell.cell_metadata).map(([key, value]) => (
                   <Chip key={key} compact style={styles.metadataChip}>
                     {key}: {String(value)}
                   </Chip>

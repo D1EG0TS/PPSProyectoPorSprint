@@ -252,8 +252,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   input: {
-    backgroundColor: 'transparent',
-    marginBottom: 4,
+    backgroundColor: '#FFFFFF',
+    marginBottom: 12,
   },
   button: {
     marginTop: 24,

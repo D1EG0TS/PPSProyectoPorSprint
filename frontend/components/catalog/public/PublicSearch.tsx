@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 import { Searchbar } from 'react-native-paper';
 
 interface PublicSearchProps {
@@ -18,13 +18,15 @@ export const PublicSearch: React.FC<PublicSearchProps> = ({ onSearch, loading })
   return (
     <View style={styles.container}>
       <Searchbar
-        placeholder="Search by name, SKU..."
+        placeholder="Search products..."
         onChangeText={handleChange}
         value={searchQuery}
         loading={loading}
         style={styles.searchbar}
+        inputStyle={styles.input}
+        iconColor="#86868B"
+        placeholderTextColor="#86868B"
         elevation={0}
-        mode="bar"
       />
     </View>
   );
@@ -32,14 +34,20 @@ export const PublicSearch: React.FC<PublicSearchProps> = ({ onSearch, loading })
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: 'white',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#F2F2F7',
   },
   searchbar: {
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
+    backgroundColor: '#F5F5F7',
+    borderRadius: 12,
+    height: 44,
+  },
+  input: {
+    fontSize: 15,
+    minHeight: 0,
+    color: '#1D1D1F', // Explicit dark color for visibility
   }
 });

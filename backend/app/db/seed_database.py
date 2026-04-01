@@ -30,12 +30,12 @@ def seed_permissions(db: Session):
         existing = db.query(Permission).filter(Permission.name == perm_data["name"]).first()
         if not existing:
             db.add(Permission(**perm_data))
-            print(f"✅ Permiso creado: {perm_data['name']}")
+            print(f"PERMISO CREADO: {perm_data['name']}")
         else:
             existing.description = perm_data.get("description")
             existing.module = perm_data.get("module")
             db.add(existing)
-            print(f"ℹ️ Permiso actualizado: {perm_data['name']}")
+            print(f"PERMISO ACTUALIZADO: {perm_data['name']}")
     db.commit()
 
 def seed_roles(db: Session):
@@ -52,13 +52,13 @@ def seed_roles(db: Session):
         if not role:
             role = Role(**role_data)
             db.add(role)
-            print(f"✅ Role creado: {role_data['name']}")
+            print(f"ROLE CREADO: {role_data['name']}")
         else:
             # Update description if exists
             role.description = role_data["description"]
             role.level = role_data["level"]
             db.add(role)
-            print(f"ℹ️ Role actualizado: {role_data['name']}")
+            print(f"ROLE ACTUALIZADO: {role_data['name']}")
     db.commit()
 
 def seed_conditions(db: Session):
@@ -75,9 +75,9 @@ def seed_conditions(db: Session):
         if not condition:
             condition = Condition(**cond_data)
             db.add(condition)
-            print(f"✅ Condición creada: {cond_data['name']}")
+            print(f"CONDICION CREADA: {cond_data['name']}")
         else:
-            print(f"ℹ️ Condición ya existe: {cond_data['name']}")
+            print(f"CONDICION EXISTENTE: {cond_data['name']}")
     db.commit()
 
 def seed_units(db: Session):
@@ -94,9 +94,9 @@ def seed_units(db: Session):
         if not unit:
             unit = Unit(**unit_data)
             db.add(unit)
-            print(f"✅ Unidad creada: {unit_data['name']}")
+            print(f"UNIDAD CREADA: {unit_data['name']}")
         else:
-            print(f"ℹ️ Unidad ya existe: {unit_data['name']}")
+            print(f"UNIDAD EXISTENTE: {unit_data['name']}")
     db.commit()
 
 def seed_categories(db: Session):

@@ -14,7 +14,8 @@ const CreateVehicleScreen = () => {
   const statusLabels: Record<VehicleStatus, string> = {
     [VehicleStatus.AVAILABLE]: 'DISPONIBLE',
     [VehicleStatus.ASSIGNED]: 'ASIGNADO',
-    [VehicleStatus.MAINTENANCE]: 'EN MANTENIMIENTO',
+    [VehicleStatus.MAINTENANCE]: 'MANTENIMIENTO',
+    [VehicleStatus.REPAIR]: 'REPARACIÓN',
     [VehicleStatus.INACTIVE]: 'INACTIVO',
   };
 

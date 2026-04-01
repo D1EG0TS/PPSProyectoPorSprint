@@ -110,11 +110,11 @@ export function Table<T>({
   }
 
   return (
-    <Surface style={[styles.container, { backgroundColor: theme.colors.surface }]} elevation={1}>
+    <Surface style={[styles.container, { backgroundColor: '#FFFFFF', borderColor: '#D1D1D6', borderWidth: 1 }]} elevation={0}>
       <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
         <View style={{ minWidth: minWidth }}>
           <DataTable>
-            <DataTable.Header style={{ backgroundColor: theme.colors.surfaceVariant, borderBottomColor: theme.colors.outline }}>
+            <DataTable.Header style={{ backgroundColor: '#F9FAFB', borderBottomColor: '#D1D1D6' }}>
               {columns.map((col) => (
                 <DataTable.Title 
                   key={col.key} 
@@ -126,8 +126,8 @@ export function Table<T>({
                 >
                   <Text 
                     numberOfLines={1} 
-                    style={[styles.headerText, { color: theme.colors.onSurfaceVariant }]}
-                    variant="labelMedium"
+                    style={[styles.headerText, { color: '#8E8E93' }]}
+                    variant="labelSmall"
                   >
                     {col.label.toUpperCase()}
                   </Text>
@@ -136,7 +136,7 @@ export function Table<T>({
             </DataTable.Header>
 
             {displayData.map((item) => (
-              <DataTable.Row key={keyExtractor(item)} style={{ borderBottomColor: theme.colors.outline }}>
+              <DataTable.Row key={keyExtractor(item)} style={{ borderBottomColor: '#F2F2F7', height: 52 }}>
                 {columns.map((col) => (
                   <DataTable.Cell 
                     key={col.key} 
@@ -147,7 +147,7 @@ export function Table<T>({
                     ]}
                   >
                     {col.renderCell ? col.renderCell(item) : (
-                      <Text numberOfLines={1} style={{ color: theme.colors.onSurface }}>
+                      <Text numberOfLines={1} style={{ color: '#1C1C1E', fontSize: 13 }}>
                         {(item as any)[col.key]}
                       </Text>
                     )}
@@ -168,6 +168,7 @@ export function Table<T>({
         numberOfItemsPerPage={itemsPerPage}
         onItemsPerPageChange={() => {}}
         selectPageDropdownLabel={'Filas por página'}
+        style={styles.pagination}
       />
     </Surface>
   );
@@ -175,8 +176,8 @@ export function Table<T>({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: Layout.borderRadius.md,
-    overflow: 'hidden', // Ensures header radius is respected
+    borderRadius: 10,
+    overflow: 'hidden',
   },
   cardContainer: {
     paddingBottom: 16,
@@ -196,6 +197,11 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   headerText: {
-    fontWeight: 'bold',
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  pagination: {
+    borderTopWidth: 1,
+    borderTopColor: '#F2F2F7',
   },
 });

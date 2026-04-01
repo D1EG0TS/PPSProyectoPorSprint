@@ -246,6 +246,26 @@ export const deleteUnit = async (id: number) => {
   return response.data;
 };
 
+export const getConditions = async (params?: { skip?: number; limit?: number; include_inactive?: boolean }) => {
+  const response = await api.get<Condition[]>('/products/conditions/', { params });
+  return response.data;
+};
+
+export const createCondition = async (condition: ConditionCreate) => {
+  const response = await api.post<Condition>('/products/conditions/', condition);
+  return response.data;
+};
+
+export const updateCondition = async (id: number, condition: ConditionUpdate) => {
+  const response = await api.put<Condition>(`/products/conditions/${id}`, condition);
+  return response.data;
+};
+
+export const deleteCondition = async (id: number) => {
+  const response = await api.delete<Condition>(`/products/conditions/${id}`);
+  return response.data;
+};
+
 export const getBrands = async (category_id?: number) => {
   const params = category_id ? { category_id } : {};
   const response = await api.get<string[]>('/products/brands', { params });
@@ -314,22 +334,3 @@ export const uploadProductImage = async (id: number, imageUri: string) => {
   return response.data;
 };
 
-export const getConditions = async (params?: { skip?: number; limit?: number; include_inactive?: boolean }) => {
-  const response = await api.get<Condition[]>('/products/conditions/', { params });
-  return response.data;
-};
-
-export const createCondition = async (condition: ConditionCreate) => {
-  const response = await api.post<Condition>('/products/conditions/', condition);
-  return response.data;
-};
-
-export const updateCondition = async (id: number, condition: ConditionUpdate) => {
-  const response = await api.put<Condition>(`/products/conditions/${id}`, condition);
-  return response.data;
-};
-
-export const deleteCondition = async (id: number) => {
-  const response = await api.delete(`/products/conditions/${id}`);
-  return response.data;
-};

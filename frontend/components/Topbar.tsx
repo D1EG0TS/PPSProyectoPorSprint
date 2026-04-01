@@ -1,9 +1,10 @@
 
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, TouchableOpacity, Platform } from 'react-native';
 import { Appbar, Avatar, Menu, Divider, useTheme, Text } from 'react-native-paper';
 import { usePathname, useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { getRoleName } from '../constants/roles';
 
 interface TopbarProps {
   title?: string;
@@ -20,17 +21,13 @@ export function Topbar({ title: customTitle, onMenuPress, onBack }: TopbarProps)
 
   // Generate breadcrumbs from pathname
   const getBreadcrumbs = () => {
-    if (pathname === '/' || pathname === '/(dashboard)') return 'Inicio';
+    if (!pathname || pathname === '/' || pathname === '/(dashboard)') return 'Inicio';
     
     // Filter out empty parts and group segments (starting with '(')
-    const parts = pathname.split('/').filter(part => part && !part.startsWith('('));
+    const parts = pathname.split('/')
+      .filter(part => part && !part.startsWith('(') && !part.startsWith('['));
     
-    const breadcrumbs = parts.map(part => {
-        // Simple capitalization
-        return part.charAt(0).toUpperCase() + part.slice(1);
-    });
-
-    return ['Inicio', ...breadcrumbs].join(' > ');
+    return ['Inicio', ...parts.map(p => p.charAt(0).toUpperCase() + p.slice(1))].join('  /  ');
   };
 
   const title = customTitle || getBreadcrumbs();
@@ -38,90 +35,124 @@ export function Topbar({ title: customTitle, onMenuPress, onBack }: TopbarProps)
   const handleLogout = async () => {
     setMenuVisible(false);
     await logout();
-    // Router redirect handled by AuthContext/ProtectedRoute usually, but just in case:
     router.replace('/(auth)/login');
   };
 
-  const displayName = user?.name || user?.full_name || user?.email || 'Usuario';
-  const getInitials = (name?: string) => ((name || 'U').substring(0, 2).toUpperCase());
+  const displayName = user?.full_name || user?.name || user?.email || 'Usuario';
+  const getInitials = (name?: string) => {
+    if (!name) return 'US';
+    const names = name.split(' ');
+    if (names.length >= 2) return (names[0][0] + names[1][0]).toUpperCase();
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const styles = getStyles(theme);
 
   return (
-    <Appbar.Header style={[styles.header, { backgroundColor: theme.colors.surface }]} elevated>
+    <Appbar.Header style={[styles.header, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.outlineVariant }]} elevated={false}>
       {onBack ? (
-        <Appbar.BackAction onPress={onBack} />
+        <Appbar.BackAction onPress={onBack} size={18} />
       ) : (
-        onMenuPress && <Appbar.Action icon="menu" onPress={onMenuPress} />
+        onMenuPress && <Appbar.Action icon="menu" onPress={onMenuPress} size={18} />
       )}
       
-      <Appbar.Content title={title} titleStyle={styles.title} />
+      <Appbar.Content 
+        title={title} 
+        titleStyle={[styles.title, { color: theme.colors.onSurfaceVariant }]} 
+      />
 
-      <Menu
-        visible={menuVisible}
-        onDismiss={() => setMenuVisible(false)}
-        anchor={
-          <View style={styles.avatarContainer}>
-             <Text style={[styles.userName, { color: theme.colors.onSurface }]}>
-               {displayName}
-             </Text>
-             <View onTouchEnd={() => setMenuVisible(true)}>
-                <Avatar.Text 
-                    size={36} 
-                    label={getInitials(displayName)} 
-                    style={{ backgroundColor: theme.colors.primary }}
-                    color={theme.colors.onPrimary}
-                />
-             </View>
-          </View>
-        }
-        contentStyle={{ marginTop: 40 }}
-      >
-        <Menu.Item 
-            leadingIcon="account" 
-            onPress={() => {
-                setMenuVisible(false);
-                // Navigate to profile or simple alert for now if page doesn't exist
-                // router.push('/(dashboard)/profile'); 
-            }} 
-            title="Mi Perfil" 
-            disabled // Enable when page exists
-        />
-        <Menu.Item 
-            leadingIcon="cog" 
-            onPress={() => {
-                setMenuVisible(false);
-                router.push('/(dashboard)/settings');
-            }} 
-            title="Configuración" 
-        />
-        <Divider />
-        <Menu.Item 
-            leadingIcon="logout" 
-            onPress={handleLogout} 
-            title="Cerrar Sesión" 
-            titleStyle={{ color: theme.colors.error }}
-        />
-      </Menu>
+      <View style={styles.rightSection}>
+        <Menu
+          visible={menuVisible}
+          onDismiss={() => setMenuVisible(false)}
+          anchor={
+            <TouchableOpacity 
+              onPress={() => setMenuVisible(true)}
+              style={styles.avatarWrapper}
+            >
+               <View style={styles.userInfo}>
+                 <Text variant="labelMedium" style={[styles.userName, { color: theme.colors.onSurface }]}>
+                   {displayName}
+                 </Text>
+                 <Text variant="bodySmall" style={[styles.userRole, { color: theme.colors.onSurfaceVariant }]}>
+                   {user?.role_id ? getRoleName(user.role_id) : 'Cargando...'}
+                 </Text>
+               </View>
+               <Avatar.Text 
+                  size={32} 
+                  label={getInitials(displayName)} 
+                  style={{ backgroundColor: theme.colors.primary }}
+                  color={theme.colors.onPrimary}
+                  labelStyle={{ fontSize: 12, fontWeight: '700' }}
+               />
+            </TouchableOpacity>
+          }
+          contentStyle={[styles.menuContent, { backgroundColor: theme.colors.surface }]}
+        >
+          <Menu.Item 
+              leadingIcon="account-outline" 
+              onPress={() => setMenuVisible(false)} 
+              title="Mi Perfil" 
+              titleStyle={{ color: theme.colors.onSurface }}
+          />
+          <Menu.Item 
+              leadingIcon="cog-outline" 
+              onPress={() => {
+                  setMenuVisible(false);
+                  router.push('/(dashboard)/settings');
+              }} 
+              title="Configuración" 
+              titleStyle={{ color: theme.colors.onSurface }}
+          />
+          <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />
+          <Menu.Item 
+              leadingIcon="logout-variant" 
+              onPress={handleLogout} 
+              title="Cerrar Sesión" 
+              titleStyle={{ color: theme.colors.error }}
+          />
+        </Menu>
+      </View>
     </Appbar.Header>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any) => StyleSheet.create({
   header: {
-    // Background handled by theme
+    height: 60,
+    paddingHorizontal: 16,
+    elevation: 0,
+    borderBottomWidth: 1,
   },
   title: {
-    fontSize: 16,
+    fontSize: 13,
+    fontWeight: '500',
+    letterSpacing: 0.2,
   },
-  avatarContainer: {
+  rightSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 16,
+  },
+  avatarWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
+  userInfo: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    display: Platform.OS === 'web' ? 'flex' : 'none',
+  },
   userName: {
-    fontWeight: '500',
-    display: 'none', // Hidden on mobile, could show on desktop
-    // We can use media query logic here if we had access to dimensions directly or styled-components
-    // For now, let's keep it simple or use a prop to show/hide
-  }
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+  userRole: {
+    fontSize: 10,
+    opacity: 0.8,
+  },
+  menuContent: {
+    borderRadius: 12,
+    marginTop: 40,
+  },
 });

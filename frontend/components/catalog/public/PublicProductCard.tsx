@@ -1,16 +1,25 @@
 import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity } from 'react-native';
-import { Card, Text, Button, useTheme } from 'react-native-paper';
+import { StyleSheet, View, Image, TouchableOpacity, Platform, Pressable } from 'react-native';
+import { Text, useTheme } from 'react-native-paper';
 import { PublicCatalogItem } from '../../../types/catalog';
 import { useRouter } from 'expo-router';
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withSpring, 
+  FadeInDown 
+} from 'react-native-reanimated';
+import { Colors } from '../../../constants/Colors';
 
 interface PublicProductCardProps {
   item: PublicCatalogItem;
+  index?: number;
 }
 
-export const PublicProductCard: React.FC<PublicProductCardProps> = ({ item }) => {
+export const PublicProductCard: React.FC<PublicProductCardProps> = ({ item, index = 0 }) => {
   const router = useRouter();
   const theme = useTheme();
+  const scale = useSharedValue(1);
 
   const handlePress = () => {
     router.push({
@@ -19,61 +28,112 @@ export const PublicProductCard: React.FC<PublicProductCardProps> = ({ item }) =>
     });
   };
 
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    scale.value = withSpring(0.98, { damping: 10, stiffness: 200 });
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1, { damping: 10, stiffness: 200 });
+  };
+
   return (
-    <Card style={styles.card} onPress={handlePress}>
-      <Card.Content>
-        <Text variant="titleMedium" numberOfLines={2} style={styles.title}>
-          {item.name}
-        </Text>
-        <Text variant="bodySmall" style={styles.sku}>
-          SKU: {item.sku}
-        </Text>
-        <Text variant="bodyMedium" numberOfLines={3} style={styles.description}>
-          {item.description || 'No description available.'}
-        </Text>
-        
-        <View style={styles.footer}>
-          <View style={styles.badges}>
-             {item.category && (
-               <View style={[styles.badge, { backgroundColor: theme.colors.secondaryContainer }]}>
-                 <Text style={{ fontSize: 10, color: theme.colors.onSecondaryContainer }}>
-                   {item.category.name}
-                 </Text>
-               </View>
-             )}
-             {item.unit && (
-                <View style={[styles.badge, { backgroundColor: '#f0f0f0' }]}>
-                  <Text style={{ fontSize: 10 }}>{item.unit.abbreviation}</Text>
-                </View>
-             )}
-          </View>
+    <Animated.View 
+      entering={FadeInDown.delay(index * 50).springify().damping(15)}
+      style={[styles.animatedContainer, animatedStyle]}
+    >
+      <Pressable 
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={({ pressed }) => [
+          styles.card,
+          Platform.OS === 'web' && { cursor: 'pointer' }
+        ]}
+      >
+        <View style={styles.content}>
+          <Text variant="titleMedium" numberOfLines={2} style={styles.title}>
+            {item.name}
+          </Text>
+          <Text variant="labelSmall" style={styles.sku}>
+            SKU: {item.sku}
+          </Text>
+          <Text variant="bodyMedium" numberOfLines={3} style={styles.description}>
+            {item.description || 'No description available.'}
+          </Text>
           
-          <Button mode="text" onPress={handlePress} compact>
-            View Details
-          </Button>
+          <View style={styles.footer}>
+            <View style={styles.badges}>
+               {item.category && (
+                 <View style={styles.categoryBadge}>
+                   <Text style={styles.categoryBadgeText}>
+                     {item.category.name}
+                   </Text>
+                 </View>
+               )}
+               {item.unit && (
+                  <View style={styles.unitBadge}>
+                    <Text style={styles.unitBadgeText}>{item.unit.abbreviation}</Text>
+                  </View>
+               )}
+            </View>
+            
+            <View style={styles.viewDetails}>
+              <Text style={styles.viewDetailsText}>View Details</Text>
+            </View>
+          </View>
         </View>
-      </Card.Content>
-    </Card>
+      </Pressable>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
+  animatedContainer: {
+    marginBottom: 16,
+    width: '100%',
+  },
   card: {
-    marginBottom: 12,
-    backgroundColor: 'white',
-    elevation: 2,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 4,
+      },
+      web: {
+        boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
+        transition: 'all 0.3s ease',
+      },
+    }),
+  },
+  content: {
+    padding: 20,
   },
   title: {
-    fontWeight: 'bold',
+    fontWeight: '600',
+    color: '#1D1D1F',
     marginBottom: 4,
   },
   sku: {
-    color: '#666',
-    marginBottom: 8,
+    color: '#86868B',
+    marginBottom: 12,
+    fontWeight: '500',
   },
   description: {
-    marginBottom: 12,
-    color: '#444',
+    marginBottom: 16,
+    color: '#424245',
+    lineHeight: 20,
   },
   footer: {
     flexDirection: 'row',
@@ -83,11 +143,39 @@ const styles = StyleSheet.create({
   },
   badges: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
-  badge: {
-    paddingHorizontal: 8,
+  categoryBadge: {
+    backgroundColor: 'rgba(238, 182, 0, 0.1)',
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 8,
+  },
+  categoryBadgeText: {
+    fontSize: 10,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  unitBadge: {
+    backgroundColor: '#F5F5F7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  unitBadgeText: {
+    fontSize: 10,
+    color: '#86868B',
+    fontWeight: '600',
+  },
+  viewDetails: {
+    backgroundColor: '#F5F5F7',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+  },
+  viewDetailsText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: '600',
   }
 });

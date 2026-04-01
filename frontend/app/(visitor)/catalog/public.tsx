@@ -62,8 +62,8 @@ export default function PublicCatalogScreen() {
     router.setParams({ category_id: '', category_name: '' });
   };
 
-  const renderItem = ({ item }: { item: PublicCatalogItem }) => (
-    <PublicProductCard item={item} />
+  const renderItem = ({ item, index }: { item: PublicCatalogItem, index: number }) => (
+    <PublicProductCard item={item} index={index} />
   );
 
   return (

@@ -108,12 +108,8 @@ const getStyles = (theme: any) => StyleSheet.create({
     backgroundColor: theme.colors.surface,
   },
   resizer: {
-    width: 6,
-    backgroundColor: theme.colors.surfaceVariant,
-    borderRightWidth: 1,
-    borderRightColor: theme.colors.outline,
-    borderLeftWidth: 1,
-    borderLeftColor: theme.colors.surface, 
+    width: 1,
+    backgroundColor: theme.colors.outlineVariant,
     zIndex: 10,
   },
   contentContainer: {

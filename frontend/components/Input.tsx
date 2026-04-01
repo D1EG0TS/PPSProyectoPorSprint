@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { View, StyleSheet, StyleProp, ViewStyle, Platform } from 'react-native';
 import { TextInput, HelperText, TextInputProps } from 'react-native-paper';
 import { Control, Controller, FieldValues, Path, RegisterOptions } from 'react-hook-form';
 import { Layout } from '../constants/Layout';
@@ -60,6 +60,9 @@ export function Input<T extends FieldValues>({
                   {...props}
                   secureTextEntry={secureTextEntry}
                   right={rightIcon}
+                  // On web, if the browser autofills, we need to ensure the label floats
+                  // If there's a value, the label will float. If not, we can force it if focused.
+                  placeholder={props.placeholder || (label && Platform.OS === 'web' ? ' ' : undefined)}
                 />
                 <HelperText type="error" visible={!!errorMessage}>
                   {errorMessage}
@@ -87,6 +90,7 @@ export function Input<T extends FieldValues>({
         {...props}
         secureTextEntry={secureTextEntry}
         right={rightIcon}
+        placeholder={props.placeholder || (label && Platform.OS === 'web' ? ' ' : undefined)}
       />
       <HelperText type="error" visible={!!propError}>
         {propError}

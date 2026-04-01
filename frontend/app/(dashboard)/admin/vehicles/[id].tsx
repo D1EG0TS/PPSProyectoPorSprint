@@ -74,7 +74,7 @@ const VehicleDetailScreen = () => {
   );
 
   if (loading || !vehicle) {
-    return <View style={styles.loadingContainer}><Text>Loading...</Text></View>;
+    return <View style={styles.loadingContainer}><Text>Cargando...</Text></View>;
   }
 
   return (
@@ -82,9 +82,14 @@ const VehicleDetailScreen = () => {
       <View style={styles.header}>
         <View>
             <Text variant="headlineSmall">{vehicle.brand} {vehicle.model} ({vehicle.year})</Text>
-            <Text variant="titleMedium" style={{color: '#666'}}>VIN: {vehicle.vin} | Plate: {vehicle.license_plate}</Text>
+            <Text variant="titleMedium" style={{color: '#666'}}>VIN: {vehicle.vin} | Placa: {vehicle.license_plate}</Text>
         </View>
-        <Chip mode="outlined" style={styles.statusChip}>{vehicle.status}</Chip>
+        <Chip mode="outlined" style={styles.statusChip}>
+          {vehicle.status === VehicleStatus.AVAILABLE ? 'DISPONIBLE' :
+           vehicle.status === VehicleStatus.ASSIGNED ? 'ASIGNADO' :
+           vehicle.status === VehicleStatus.MAINTENANCE ? 'MANTENIMIENTO' :
+           vehicle.status === VehicleStatus.REPAIR ? 'REPARACIÓN' : 'INACTIVO'}
+        </Chip>
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, marginBottom: 10, gap: 10 }}>
@@ -100,10 +105,10 @@ const VehicleDetailScreen = () => {
         value={tab}
         onValueChange={setTab}
         buttons={[
-          { value: 'info', label: 'Info' },
-          { value: 'documents', label: 'Documents' },
-          { value: 'maintenances', label: 'Maintenance' },
-          { value: 'history', label: 'Timeline' },
+          { value: 'info', label: 'Información' },
+          { value: 'documents', label: 'Documentos' },
+          { value: 'maintenances', label: 'Mantenimiento' },
+          { value: 'history', label: 'Historial' },
         ]}
         style={styles.tabs}
       />
@@ -123,16 +128,16 @@ const VehicleDetailScreen = () => {
 const InfoTab = ({ vehicle }: { vehicle: Vehicle }) => (
   <Card>
     <Card.Content>
-      <DetailRow label="Brand" value={vehicle.brand} />
-      <DetailRow label="Model" value={vehicle.model} />
-      <DetailRow label="Year" value={vehicle.year.toString()} />
-      <DetailRow label="License Plate" value={vehicle.license_plate} />
+      <DetailRow label="Marca" value={vehicle.brand} />
+      <DetailRow label="Modelo" value={vehicle.model} />
+      <DetailRow label="Año" value={vehicle.year.toString()} />
+      <DetailRow label="Placa" value={vehicle.license_plate} />
       <DetailRow label="VIN" value={vehicle.vin} />
-      <DetailRow label="Odometer" value={`${vehicle.odometer} km`} />
+      <DetailRow label="Kilometraje" value={`${vehicle.odometer} km`} />
       <Divider style={{ marginVertical: 10 }} />
-      <DetailRow label="Insurance Policy" value={vehicle.insurance_policy || 'N/A'} />
-      <DetailRow label="Insurance Exp." value={vehicle.insurance_expiration || 'N/A'} />
-      <DetailRow label="Assigned To ID" value={vehicle.assigned_to?.toString() || 'Unassigned'} />
+      <DetailRow label="Póliza de Seguro" value={vehicle.insurance_policy || 'N/A'} />
+      <DetailRow label="Vencimiento Seguro" value={vehicle.insurance_expiration || 'N/A'} />
+      <DetailRow label="Asignado a ID" value={vehicle.assigned_to?.toString() || 'Sin asignar'} />
     </Card.Content>
   </Card>
 );
@@ -159,7 +164,7 @@ const DocumentsTab = ({ vehicle, onRefresh }: { vehicle: Vehicle, onRefresh: () 
   return (
     <View>
       <Button mode="contained" icon="plus" onPress={() => setVisible(true)} style={{ marginBottom: 10 }}>
-        Add Document
+        Agregar Documento
       </Button>
       
       {(vehicle.documents || []).map((doc) => {
@@ -167,22 +172,24 @@ const DocumentsTab = ({ vehicle, onRefresh }: { vehicle: Vehicle, onRefresh: () 
         return (
         <Card key={doc.id} style={{ marginBottom: 8 }}>
             <Card.Title 
-                title={doc.document_type} 
-                subtitle={`Exp: ${doc.expiration_date || 'N/A'}`}
+                title={doc.document_type === DocumentType.INSURANCE ? 'Seguro' : 
+                       doc.document_type === DocumentType.REGISTRATION ? 'Registro' : 
+                       doc.document_type === DocumentType.VERIFICATION ? 'Verificación' : 'Otro'} 
+                subtitle={`Vence: ${doc.expiration_date || 'N/A'}`}
                 subtitleStyle={{ color: expStatus.color, fontWeight: 'bold' }}
-                right={(props) => <Chip {...props} icon={doc.verified ? 'check' : 'alert-circle-outline'} style={{marginRight: 10}}>{doc.verified ? 'Verified' : 'Pending'}</Chip>}
+                right={(props) => <Chip {...props} icon={doc.verified ? 'check' : 'alert-circle-outline'} style={{marginRight: 10}}>{doc.verified ? 'Verificado' : 'Pendiente'}</Chip>}
             />
             <Card.Content>
-                <Text>Evidence ID: {doc.evidence_id || 'None'}</Text>
+                <Text>ID de Evidencia: {doc.evidence_id || 'Ninguna'}</Text>
             </Card.Content>
         </Card>
       )})}
 
       <Portal>
         <Modal visible={visible} onDismiss={() => setVisible(false)} contentContainerStyle={styles.modal}>
-          <Text variant="titleLarge" style={{marginBottom: 10}}>Add Document</Text>
+          <Text variant="titleLarge" style={{marginBottom: 10}}>Agregar Documento</Text>
           
-          <Text style={{marginBottom: 5}}>Type</Text>
+          <Text style={{marginBottom: 5}}>Tipo</Text>
           <Controller
             control={control}
             name="document_type"
@@ -190,13 +197,16 @@ const DocumentsTab = ({ vehicle, onRefresh }: { vehicle: Vehicle, onRefresh: () 
             render={({ field: { onChange, value } }) => (
                 <View style={styles.pickerContainer}>
                   <Picker selectedValue={value} onValueChange={onChange}>
-                    {Object.values(DocumentType).map(t => <Picker.Item key={t} label={t} value={t} />)}
+                    <Picker.Item label="Seguro" value={DocumentType.INSURANCE} />
+                    <Picker.Item label="Registro / Placas" value={DocumentType.REGISTRATION} />
+                    <Picker.Item label="Verificación" value={DocumentType.VERIFICATION} />
+                    <Picker.Item label="Otro" value={DocumentType.OTHER} />
                   </Picker>
                 </View>
             )}
           />
 
-          <Input control={control} name="expiration_date" label="Expiration Date (YYYY-MM-DD)" placeholder="2025-12-31" />
+          <Input control={control} name="expiration_date" label="Fecha de Vencimiento (AAAA-MM-DD)" placeholder="2025-12-31" />
           
           <Controller
             control={control}

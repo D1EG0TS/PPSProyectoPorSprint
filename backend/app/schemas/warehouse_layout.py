@@ -37,7 +37,7 @@ class LayoutCellBase(BaseModel):
     linked_aisle: Optional[str] = None
     linked_rack: Optional[str] = None
     linked_shelf: Optional[str] = None
-    metadata: Optional[Dict[str, Any]] = None
+    cell_metadata: Optional[Dict[str, Any]] = None
 
 
 class LayoutCellCreate(LayoutCellBase):
@@ -60,7 +60,7 @@ class LayoutCellUpdate(BaseModel):
     linked_aisle: Optional[str] = None
     linked_rack: Optional[str] = None
     linked_shelf: Optional[str] = None
-    metadata: Optional[Dict[str, Any]] = None
+    cell_metadata: Optional[Dict[str, Any]] = None
 
 
 class LayoutCellResponse(LayoutCellBase):

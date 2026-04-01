@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, LayoutAnimation, Platform, UIManager } from 'react-native';
-import { Text, IconButton, Divider, useTheme } from 'react-native-paper';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Platform, Pressable } from 'react-native';
+import { Text, IconButton } from 'react-native-paper';
+import Animated, { 
+  useAnimatedStyle, 
+  withSpring, 
+  useSharedValue,
+  FadeIn
+} from 'react-native-reanimated';
 import { Category } from '../../services/productService';
 import { Colors } from '../../constants/Colors';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
+import { useTheme } from 'react-native-paper';
 
 interface CategorySidebarProps {
   categories: Category[];
@@ -16,6 +19,28 @@ interface CategorySidebarProps {
   onSelectSubCategory: (id?: number) => void;
 }
 
+const SelectionPill = ({ active }: { active: boolean }) => {
+  const width = useSharedValue(active ? 3 : 0);
+  const opacity = useSharedValue(active ? 1 : 0);
+
+  useEffect(() => {
+    width.value = withSpring(active ? 3 : 0, { damping: 15 });
+    opacity.value = withSpring(active ? 1 : 0, { damping: 15 });
+  }, [active]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    width: width.value,
+    opacity: opacity.value,
+    height: '60%',
+    backgroundColor: Colors.primary,
+    borderRadius: 2,
+    position: 'absolute',
+    left: -4,
+  }));
+
+  return <Animated.View style={animatedStyle} />;
+};
+
 export const CategorySidebar = ({ 
   categories, 
   selectedCategory, 
@@ -24,9 +49,9 @@ export const CategorySidebar = ({
   onSelectSubCategory 
 }: CategorySidebarProps) => {
   const [expandedCategories, setExpandedCategories] = useState<number[]>([]);
+  const theme = useTheme();
 
   const toggleExpand = (id: number) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (expandedCategories.includes(id)) {
       setExpandedCategories(expandedCategories.filter(c => c !== id));
     } else {
@@ -37,14 +62,16 @@ export const CategorySidebar = ({
   const renderCategory = (category: Category) => {
     const isExpanded = expandedCategories.includes(category.id) || selectedCategory === category.id;
     const isSelected = selectedCategory === category.id && !selectedSubCategory;
-    
-    // Filter subcategories for this category
     const subCategories = category.subcategories || [];
 
     return (
       <View key={category.id} style={styles.categoryItem}>
-        <TouchableOpacity 
-          style={[styles.categoryHeader, isSelected && styles.selectedCategoryHeader]}
+        <Pressable 
+          style={({ pressed }) => [
+            styles.categoryHeader, 
+            isSelected && { backgroundColor: theme.dark ? 'rgba(238, 182, 0, 0.15)' : 'rgba(238, 182, 0, 0.12)' },
+            pressed && { backgroundColor: theme.colors.surfaceVariant }
+          ]}
           onPress={() => {
             onSelectCategory(category.id);
             if (subCategories.length > 0) {
@@ -52,11 +79,12 @@ export const CategorySidebar = ({
             }
           }}
         >
+          <SelectionPill active={isSelected} />
           <Text 
             variant="bodyLarge" 
             style={[
               styles.categoryText, 
-              isSelected && styles.selectedCategoryText
+              isSelected ? { color: Colors.primary, fontWeight: '600' } : { color: theme.colors.onSurface }
             ]}
           >
             {category.name}
@@ -64,136 +92,125 @@ export const CategorySidebar = ({
           {subCategories.length > 0 && (
             <IconButton 
               icon={isExpanded ? "chevron-down" : "chevron-right"} 
-              size={20}
-              iconColor={isSelected ? Colors.primary : Colors.textSecondary}
+              size={18}
+              iconColor={isSelected ? Colors.primary : theme.colors.onSurfaceVariant}
+              style={styles.iconButton}
             />
           )}
-        </TouchableOpacity>
+        </Pressable>
 
         {isExpanded && subCategories.length > 0 && (
-          <View style={styles.subCategoryList}>
-            {subCategories.map(sub => (
-              <TouchableOpacity
-                key={sub.id}
-                style={[
-                  styles.subCategoryItem,
-                  selectedSubCategory === sub.id && styles.selectedSubCategoryItem
-                ]}
-                onPress={() => onSelectSubCategory(sub.id)}
-              >
-                <IconButton icon="chevron-right" size={16} iconColor={Colors.textSecondary} style={{ margin: 0 }} />
-                <Text 
-                  variant="bodyMedium" 
-                  style={[
-                    styles.subCategoryText,
-                    selectedSubCategory === sub.id && styles.selectedSubCategoryText
+          <Animated.View entering={FadeIn.duration(300)} style={[styles.subCategoryList, { borderLeftColor: theme.colors.outlineVariant }]}>
+            {subCategories.map(sub => {
+              const subSelected = selectedSubCategory === sub.id;
+              return (
+                <Pressable
+                  key={sub.id}
+                  style={({ pressed }) => [
+                    styles.subCategoryItem,
+                    subSelected && { backgroundColor: theme.dark ? 'rgba(238, 182, 0, 0.1)' : 'rgba(238, 182, 0, 0.08)' },
+                    pressed && { backgroundColor: theme.colors.surfaceVariant }
                   ]}
+                  onPress={() => onSelectSubCategory(sub.id)}
                 >
-                  {sub.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+                  <SelectionPill active={subSelected} />
+                  <Text 
+                    variant="bodyMedium" 
+                    style={[
+                      styles.subCategoryText,
+                      subSelected ? { color: theme.colors.onSurface, fontWeight: '600' } : { color: theme.colors.onSurfaceVariant }
+                    ]}
+                  >
+                    {sub.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </Animated.View>
         )}
       </View>
     );
   };
 
-  const rootCategories = categories.filter(c => !c.parent_id);
-
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text variant="titleMedium" style={styles.headerTitle}>Categorías</Text>
-      </View>
-      <ScrollView style={styles.scroll}>
-        <TouchableOpacity 
-          style={[styles.categoryHeader, !selectedCategory && styles.selectedCategoryHeader]}
-          onPress={() => {
-            onSelectCategory(undefined);
-            onSelectSubCategory(undefined);
-          }}
-        >
-          <Text 
-            variant="bodyLarge" 
-            style={[
-              styles.categoryText, 
-              !selectedCategory && styles.selectedCategoryText
-            ]}
-          >
-            Todos los productos
-          </Text>
-        </TouchableOpacity>
-        
-        {rootCategories.map(renderCategory)}
-      </ScrollView>
-    </View>
+    <ScrollView 
+      style={styles.container} 
+      showsVerticalScrollIndicator={false}
+    >
+      <Text variant="titleSmall" style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>CATEGORIES</Text>
+      <Pressable 
+        style={({ pressed }) => [
+          styles.allProducts, 
+          !selectedCategory && { backgroundColor: theme.dark ? 'rgba(238, 182, 0, 0.15)' : 'rgba(238, 182, 0, 0.12)' },
+          pressed && { backgroundColor: theme.colors.surfaceVariant }
+        ]}
+        onPress={() => { onSelectCategory(undefined); onSelectSubCategory(undefined); }}
+      >
+        <SelectionPill active={!selectedCategory} />
+        <Text style={[styles.categoryText, !selectedCategory ? { color: Colors.primary, fontWeight: '600' } : { color: theme.colors.onSurface }]}>
+          All Products
+        </Text>
+      </Pressable>
+      
+      {categories.map(renderCategory)}
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    width: 280,
-    backgroundColor: Colors.white,
-    borderRightWidth: 1,
-    borderRightColor: Colors.border,
-    height: '100%',
-  },
-  header: {
-    padding: 16,
-    backgroundColor: Colors.secondary,
-  },
-  headerTitle: {
-    color: Colors.white,
-    fontWeight: 'bold',
-  },
-  scroll: {
     flex: 1,
   },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 16,
+    paddingHorizontal: 8,
+  },
   categoryItem: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    marginBottom: 4,
   },
   categoryHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  selectedCategoryHeader: {
-    backgroundColor: '#e6f0ff',
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.primary,
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    position: 'relative',
   },
   categoryText: {
-    color: Colors.text,
-    fontWeight: '500',
-    flex: 1,
+    fontSize: 15,
   },
-  selectedCategoryText: {
-    color: Colors.primary,
-    fontWeight: 'bold',
+  iconButton: {
+    margin: 0,
   },
   subCategoryList: {
-    backgroundColor: '#f9f9f9',
-    paddingVertical: 4,
+    marginLeft: 16,
+    marginTop: 4,
+    borderLeftWidth: 1,
+    paddingLeft: 4,
   },
   subCategoryItem: {
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    marginVertical: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    paddingLeft: 24,
-  },
-  selectedSubCategoryItem: {
-    backgroundColor: '#e6f0ff',
+    position: 'relative',
   },
   subCategoryText: {
-    color: Colors.textSecondary,
+    fontSize: 14,
   },
-  selectedSubCategoryText: {
-    color: Colors.primary,
-    fontWeight: 'bold',
-  },
+  allProducts: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    marginBottom: 12,
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+  }
 });

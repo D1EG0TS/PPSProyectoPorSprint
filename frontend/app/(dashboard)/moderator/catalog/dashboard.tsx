@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, ScrollView, Dimensions } from 'react-native';
-import { Text, Card } from 'react-native-paper';
+import { Text, Card, IconButton, Divider } from 'react-native-paper';
 import { PieChart, BarChart } from 'react-native-chart-kit';
 import { useInternalCatalog } from '@/hooks/useInternalCatalog';
 import { Colors } from '@/constants/Colors';
@@ -66,96 +66,190 @@ export default function CatalogDashboardScreen() {
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <Text variant="headlineMedium" style={styles.title}>Stock Dashboard</Text>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      <View style={styles.header}>
+        <Text variant="headlineSmall" style={styles.title}>Dashboard de Inventario</Text>
+        <Text variant="bodySmall" style={styles.subtitle}>Análisis de stock y distribución global</Text>
+      </View>
 
       <View style={styles.kpiContainer}>
-        <Card style={styles.kpiCard}>
-          <Card.Content>
-            <Text variant="titleMedium">Total Items</Text>
-            <Text variant="headlineMedium">{metrics.totalProducts}</Text>
+        <KPICard label="Total Ítems" value={metrics.totalProducts} icon="package-variant" color="#007AFF" />
+        <KPICard 
+          label="Stock Bajo" 
+          value={metrics.lowStockCount} 
+          icon="alert-octagon" 
+          color={metrics.lowStockCount > 0 ? '#FF3B30' : '#8E8E93'} 
+        />
+        <KPICard 
+          label="Valor Total" 
+          value={`$${metrics.inventoryValue.toLocaleString()}`} 
+          icon="currency-usd" 
+          color="#34C759" 
+        />
+      </View>
+
+      <View style={styles.chartsGrid}>
+        <Card style={styles.chartCard} elevation={0}>
+          <Card.Title 
+            title="Stock por Categoría" 
+            titleStyle={styles.chartTitle}
+            left={(props) => <IconButton {...props} icon="chart-pie" iconColor="#8E8E93" />}
+          />
+          <Divider style={styles.divider} />
+          <Card.Content style={styles.chartContent}>
+            <PieChart
+              data={pieData}
+              width={screenWidth > 600 ? (screenWidth / 2) - 80 : screenWidth - 64}
+              height={220}
+              chartConfig={chartConfig}
+              accessor="population"
+              backgroundColor="transparent"
+              paddingLeft="15"
+              absolute
+            />
           </Card.Content>
         </Card>
-        <Card style={styles.kpiCard}>
-          <Card.Content>
-            <Text variant="titleMedium">Low Stock</Text>
-            <Text variant="headlineMedium" style={{ color: Colors.error }}>{metrics.lowStockCount}</Text>
-          </Card.Content>
-        </Card>
-        <Card style={styles.kpiCard}>
-          <Card.Content>
-            <Text variant="titleMedium">Value</Text>
-            <Text variant="headlineMedium">${metrics.inventoryValue.toLocaleString()}</Text>
+
+        <Card style={styles.chartCard} elevation={0}>
+          <Card.Title 
+            title="Distribución por Almacén" 
+            titleStyle={styles.chartTitle}
+            left={(props) => <IconButton {...props} icon="home-city-outline" iconColor="#8E8E93" />}
+          />
+          <Divider style={styles.divider} />
+          <Card.Content style={styles.chartContent}>
+            {warehouseLabels.length > 0 ? (
+              <BarChart
+                data={barData}
+                width={screenWidth > 600 ? (screenWidth / 2) - 80 : screenWidth - 64}
+                height={220}
+                yAxisLabel=""
+                yAxisSuffix=""
+                chartConfig={chartConfig}
+                verticalLabelRotation={0}
+                style={{
+                  marginVertical: 8,
+                  borderRadius: 12,
+                }}
+              />
+            ) : (
+              <View style={styles.emptyChart}>
+                <Text variant="bodyMedium" style={{ color: '#8E8E93' }}>No hay datos de almacenes disponibles</Text>
+              </View>
+            )}
           </Card.Content>
         </Card>
       </View>
-
-      <Card style={styles.chartCard}>
-        <Card.Title title="Stock by Category" />
-        <Card.Content>
-          <PieChart
-            data={pieData}
-            width={screenWidth - 60}
-            height={220}
-            chartConfig={chartConfig}
-            accessor="population"
-            backgroundColor="transparent"
-            paddingLeft="15"
-            absolute
-          />
-        </Card.Content>
-      </Card>
-
-      <Card style={styles.chartCard}>
-        <Card.Title title="Warehouse Distribution" />
-        <Card.Content>
-          {warehouseLabels.length > 0 ? (
-            <BarChart
-              data={barData}
-              width={screenWidth - 60}
-              height={220}
-              yAxisLabel=""
-              yAxisSuffix=""
-              chartConfig={chartConfig}
-              verticalLabelRotation={30}
-            />
-          ) : (
-            <Text>No warehouse data available</Text>
-          )}
-        </Card.Content>
-      </Card>
-
     </ScrollView>
   );
 }
 
+const KPICard = ({ label, value, icon, color }: { label: string, value: string | number, icon: string, color: string }) => (
+  <Card style={styles.kpiCard} elevation={0}>
+    <Card.Content style={styles.kpiContent}>
+      <View style={[styles.kpiIconBox, { backgroundColor: color + '15' }]}>
+        <IconButton icon={icon} iconColor={color} size={24} style={{ margin: 0 }} />
+      </View>
+      <View>
+        <Text variant="labelSmall" style={styles.kpiLabel}>{label.toUpperCase()}</Text>
+        <Text variant="headlineSmall" style={[styles.kpiValue, { color: color === '#8E8E93' ? '#1C1C1E' : color }]}>
+          {value}
+        </Text>
+      </View>
+    </Card.Content>
+  </Card>
+);
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  header: {
+    marginBottom: 24,
+  },
+  title: {
+    fontWeight: '700',
+    color: '#1C1C1E',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  kpiContainer: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 24,
+    flexWrap: 'wrap',
+  },
+  kpiCard: {
+    flex: 1,
+    minWidth: 200,
+    backgroundColor: '#F2F2F7',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D1D1D6',
+  },
+  kpiContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
     padding: 16,
-    backgroundColor: '#f5f5f5',
+  },
+  kpiIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  kpiLabel: {
+    color: '#8E8E93',
+    fontWeight: '600',
+    fontSize: 10,
+  },
+  kpiValue: {
+    fontWeight: '700',
+  },
+  chartsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  chartCard: {
+    flex: 1,
+    minWidth: 300,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D1D1D6',
+    overflow: 'hidden',
+  },
+  chartTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  chartContent: {
+    padding: 16,
+    alignItems: 'center',
+  },
+  divider: {
+    backgroundColor: '#F2F2F7',
+  },
+  emptyChart: {
+    height: 220,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  title: {
-    marginBottom: 16,
-  },
-  kpiContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  kpiCard: {
-    flex: 1,
-    minWidth: 100,
-  },
-  chartCard: {
-    marginBottom: 16,
-    paddingBottom: 16,
+    backgroundColor: '#FFFFFF',
   }
 });

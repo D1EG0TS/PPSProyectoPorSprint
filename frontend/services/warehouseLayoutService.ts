@@ -22,7 +22,7 @@ export interface LayoutCell {
   linked_aisle: string | null;
   linked_rack: string | null;
   linked_shelf: string | null;
-  metadata: Record<string, unknown> | null;
+  cell_metadata: Record<string, unknown> | null;
   created_at: number;
   updated_at: number | null;
 }

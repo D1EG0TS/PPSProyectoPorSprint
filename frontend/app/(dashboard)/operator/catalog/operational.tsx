@@ -17,7 +17,7 @@ export default function OperationalCatalogScreen() {
   const [loading, setLoading] = useState(false);
   const [scannerVisible, setScannerVisible] = useState(false);
   const [cartVisible, setCartVisible] = useState(false);
-  const { addToCart, getItemCount } = useRequestCart();
+  const { addToCart, getItemCount, getItemQuantity } = useRequestCart();
 
   const loadCatalog = useCallback(async (query: string = '') => {
     setLoading(true);
@@ -46,7 +46,7 @@ export default function OperationalCatalogScreen() {
 
   const handleAddToCart = (item: OperationalCatalogItem, realTimeStock?: number) => {
     const stock = realTimeStock !== undefined ? realTimeStock : item.available_stock;
-    const currentInCart = getItemCount(item.id);
+    const currentInCart = getItemQuantity(item.id);
     
     if (stock <= 0 || currentInCart >= stock) {
         // Ideally show a toast here
@@ -66,12 +66,18 @@ export default function OperationalCatalogScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
+        <View style={styles.titleSection}>
+          <Text variant="headlineSmall" style={styles.title}>Catálogo Operativo</Text>
+          <Text variant="bodySmall" style={styles.subtitle}>Selecciona productos para tu solicitud</Text>
+        </View>
         <Searchbar
-          placeholder="Search SKU, Name..."
+          placeholder="Buscar por nombre, SKU o categoría..."
           onChangeText={setSearchQuery}
           value={searchQuery}
           style={styles.searchBar}
-          icon="magnify"
+          inputStyle={styles.searchInput}
+          iconColor="#8E8E93"
+          elevation={0}
           right={() => (
              <IconButton icon="barcode-scan" onPress={() => setScannerVisible(true)} />
           )}
@@ -83,6 +89,7 @@ export default function OperationalCatalogScreen() {
         renderItem={renderItem}
         keyExtractor={(item) => item.id.toString()}
         contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           !searchQuery ? (
             <FrequentProducts onSelect={handleAddToCart} />
@@ -90,13 +97,20 @@ export default function OperationalCatalogScreen() {
         }
         refreshing={loading}
         onRefresh={() => loadCatalog(searchQuery)}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <IconButton icon="package-variant-closed" size={48} iconColor="#D1D1D6" />
+            <Text variant="bodyLarge" style={{ color: '#8E8E93' }}>No se encontraron productos</Text>
+          </View>
+        }
       />
 
       <FAB
         icon="cart"
-        style={styles.fab}
+        style={[styles.fab, { backgroundColor: '#007AFF' }]}
         onPress={() => setCartVisible(true)}
         label={getItemCount() > 0 ? getItemCount().toString() : undefined}
+        color="white"
       />
 
       <BarcodeScanner
@@ -116,46 +130,52 @@ export default function OperationalCatalogScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#FFFFFF',
   },
   header: {
-    padding: 16,
-    backgroundColor: 'white',
-    elevation: 2,
+    padding: 20,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#D1D1D6',
+    gap: 16,
   },
-  searchBar: {
-    backgroundColor: '#f0f0f0',
-  },
-  listContent: {
-    padding: 16,
-    paddingBottom: 80, // Space for FAB
-  },
-  card: {
-    marginBottom: 12,
-    backgroundColor: 'white',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  titleSection: {
     marginBottom: 4,
   },
-  stockIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  title: {
+    fontWeight: '700',
+    color: '#1C1C1E',
+    letterSpacing: -0.5,
   },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 12,
+  subtitle: {
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  searchBar: {
+    backgroundColor: '#F2F2F7',
+    borderRadius: 10,
+    height: 40,
+  },
+  searchInput: {
+    fontSize: 14,
+    minHeight: 0,
+  },
+  listContent: {
+    paddingVertical: 16,
+    paddingBottom: 100,
   },
   fab: {
     position: 'absolute',
-    margin: 16,
+    margin: 20,
     right: 0,
     bottom: 0,
-    backgroundColor: Colors.primary,
+    borderRadius: 28,
+    elevation: 4,
   },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 100,
+  }
 });

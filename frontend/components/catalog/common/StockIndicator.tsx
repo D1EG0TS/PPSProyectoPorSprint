@@ -33,10 +33,10 @@ export const StockIndicator: React.FC<StockIndicatorProps> = ({
   );
 
   const statusColor = useMemo(() => {
-    if (stock === null) return '#757575'; // Gray for unknown
-    if (stock < minStock) return '#F44336'; // Red
-    if (stock < minStock * 1.5) return '#FF9800'; // Orange/Yellow
-    return '#4CAF50'; // Green
+    if (stock === null) return '#8E8E93'; // System Gray
+    if (stock < minStock) return '#FF3B30'; // System Red
+    if (stock < minStock * 1.5) return '#FF9500'; // System Orange
+    return '#34C759'; // System Green
   }, [stock, minStock]);
 
   const handlePress = () => {

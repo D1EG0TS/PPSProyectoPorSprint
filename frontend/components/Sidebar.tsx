@@ -24,7 +24,10 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
     if (onClose) onClose();
   };
 
-  const isActive = (route: string) => pathname === route || pathname.startsWith(route + '/');
+  const isActive = (route: string) => {
+    if (!pathname) return false;
+    return pathname === route || pathname.startsWith(route + '/');
+  };
 
   // Helper to filter items recursively
   const filterItems = (items: NavigationItem[], user: any): NavigationItem[] => {
@@ -99,6 +102,15 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
     }
   };
 
+  const getInitials = (name?: string) => {
+    if (!name) return 'US';
+    const names = name.split(' ');
+    if (names.length >= 2) return (names[0][0] + names[1][0]).toUpperCase();
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const styles = getStyles(theme);
+
   const renderCollapsedItem = (item: NavigationItem, index: number) => {
     const active = item.path ? isActive(item.path) : false;
     // Check if any child is active for groups
@@ -127,37 +139,29 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.surface }]}>
       <View style={[styles.header, collapsed && styles.headerCollapsed]}>
-        <Avatar.Text 
-            size={collapsed ? 40 : 50} 
-            label={user?.full_name?.substring(0, 2).toUpperCase() || 'US'} 
-            style={{ backgroundColor: theme.colors.primary }}
-        />
+        <View style={styles.avatarWrapper}>
+          <Avatar.Text 
+              size={collapsed ? 36 : 44} 
+              label={getInitials(user?.full_name || user?.email || 'US')} 
+              style={{ backgroundColor: theme.colors.primary }}
+              color={theme.colors.onPrimary}
+              labelStyle={{ fontSize: collapsed ? 12 : 14, fontWeight: '700' }}
+          />
+          {!collapsed && <View style={styles.statusDot} />}
+        </View>
         {!collapsed && (
           <View style={styles.userInfo}>
-              <Text variant="titleMedium" style={styles.username} numberOfLines={1}>
-              {user?.full_name || user?.email}
+              <Text variant="labelLarge" style={[styles.username, { color: theme.colors.onSurface }]} numberOfLines={1}>
+                {user?.full_name || user?.email || 'Usuario'}
               </Text>
-              <Text variant="bodySmall" style={styles.role}>
-              {getRoleName(user?.role_id)}
+              <Text variant="bodySmall" style={[styles.role, { color: theme.colors.onSurfaceVariant }]}>
+                {getRoleName(user?.role_id)}
               </Text>
           </View>
         )}
       </View>
 
-      {/* Toggle Button - Only visible if onToggleCollapse is provided (Desktop) */}
-      {onToggleCollapse && (
-         <View style={[styles.toggleContainer, collapsed && styles.toggleContainerCollapsed]}>
-             <IconButton 
-                icon={collapsed ? "chevron-right" : "chevron-left"} 
-                onPress={onToggleCollapse} 
-                size={20}
-             />
-         </View>
-      )}
-
-      <Divider />
-
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Drawer.Section showDivider={false} style={styles.drawerSection}>
             {menuItems.map((item, index) => {
                 if (collapsed) {
@@ -165,14 +169,16 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
                 }
 
                 if (item.children) {
+                    const isAnyChildActive = item.children.some(child => child.path && isActive(child.path));
                     return (
                         <List.Accordion
                             key={index}
                             title={item.label}
-                            left={props => <List.Icon {...props} icon={item.icon} />}
+                            left={props => <List.Icon {...props} icon={item.icon} color={isAnyChildActive ? theme.colors.primary : theme.colors.onSurfaceVariant} />}
                             expanded={expandedGroups[item.label]}
                             onPress={() => toggleGroup(item.label)}
-                            style={{ backgroundColor: theme.colors.surface }}
+                            style={[styles.accordion, { backgroundColor: 'transparent' }]}
+                            titleStyle={[styles.accordionTitle, isAnyChildActive && { color: theme.colors.primary, fontWeight: '600' }, { color: theme.colors.onSurface }]}
                         >
                             {item.children.map((child, childIndex) => (
                                 <Drawer.Item
@@ -181,7 +187,8 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
                                     icon={child.icon}
                                     active={child.path ? isActive(child.path) : false}
                                     onPress={() => child.path && handleNavigate(child.path)}
-                                    style={{ marginLeft: 12 }}
+                                    style={styles.drawerItemChild}
+                                    activeColor={theme.colors.primary}
                                 />
                             ))}
                         </List.Accordion>
@@ -194,6 +201,8 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
                             icon={item.icon}
                             active={item.path ? isActive(item.path) : false}
                             onPress={() => item.path && handleNavigate(item.path)}
+                            style={styles.drawerItem}
+                            activeColor={theme.colors.primary}
                         />
                     );
                 }
@@ -201,59 +210,115 @@ export function Sidebar({ onClose, collapsed = false, onToggleCollapse }: Sideba
         </Drawer.Section>
       </ScrollView>
       
-      <Divider />
-      
-      <Drawer.Section showDivider={false}>
+      <View style={styles.footer}>
           {collapsed ? (
-              <TouchableOpacity style={styles.collapsedItem} onPress={logout}>
-                  <List.Icon icon="logout" color={theme.colors.onSurface} />
-              </TouchableOpacity>
+              <IconButton 
+                icon="logout-variant" 
+                iconColor={theme.colors.onSurfaceVariant} 
+                onPress={logout}
+                style={styles.collapsedLogout}
+                size={20}
+              />
           ) : (
             <Drawer.Item
-            label="Cerrar Sesión"
-            icon="logout"
-            onPress={logout}
+              label="Cerrar Sesión"
+              icon="logout-variant"
+              onPress={logout}
+              style={styles.logoutItem}
+              activeColor={theme.colors.error}
             />
           )}
-      </Drawer.Section>
+      </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any) => StyleSheet.create({
   container: {
     flex: 1,
+    borderRightWidth: 1,
   },
   header: {
-    padding: 20,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 90,
+    minHeight: 70,
   },
   headerCollapsed: {
-    padding: 10,
+    padding: 8,
     justifyContent: 'center',
     flexDirection: 'column',
-    gap: 10,
+  },
+  avatarWrapper: {
+    position: 'relative',
+  },
+  statusDot: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#34C759',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
   userInfo: {
-    marginLeft: 16,
+    marginLeft: 10,
     flex: 1,
   },
   username: {
-    fontWeight: 'bold',
+    fontWeight: '600',
+    fontSize: 13,
   },
   role: {
-    opacity: 0.7,
+    fontSize: 11,
+    marginTop: -1,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 10,
+    paddingVertical: 8,
   },
   drawerSection: {
-    marginTop: 10,
+    marginHorizontal: 10,
+  },
+  accordion: {
+    backgroundColor: 'transparent',
+    paddingVertical: 0,
+    height: 36,
+    justifyContent: 'center',
+  },
+  accordionTitle: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  drawerItem: {
+    borderRadius: 6,
+    marginVertical: 1,
+    height: 32,
+    justifyContent: 'center',
+  },
+  drawerItemChild: {
+    borderRadius: 6,
+    marginVertical: 1,
+    marginLeft: 12,
+    height: 30,
+    justifyContent: 'center',
+  },
+  footer: {
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+  },
+  logoutItem: {
+    borderRadius: 6,
+    height: 32,
+    justifyContent: 'center',
+  },
+  collapsedLogout: {
+    alignSelf: 'center',
+    margin: 0,
   },
   toggleContainer: {
       alignItems: 'flex-end',
@@ -266,7 +331,10 @@ const styles = StyleSheet.create({
   },
   collapsedItem: {
       alignItems: 'center',
-      paddingVertical: 10,
+      paddingVertical: 8,
       justifyContent: 'center',
+      borderRadius: 6,
+      marginHorizontal: 6,
+      marginVertical: 2,
   }
 });

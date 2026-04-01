@@ -11,7 +11,7 @@ from app.models.vehicle import Vehicle, VehicleDocument
 from app.models.epp import EPP
 from app.models.user import User
 from app.models.movement import Movement, MovementType
-from app.models.product import Product
+from app.models.product import Product, ProductBatch
 from app.models.inventory_refs import Category
 
 class ReportService:
@@ -84,24 +84,25 @@ class ReportService:
 
     @staticmethod
     def get_inventory_summary(db: Session) -> Dict[str, Any]:
-        products = db.query(Product).all()
+        # Sum total items from all batches
+        total_items = db.query(func.sum(ProductBatch.quantity)).scalar() or 0
         
-        total_items = 0
-        total_value = 0.0
+        # Calculate total value: sum(batch.quantity * product.cost)
+        total_value_result = db.query(
+            func.sum(ProductBatch.quantity * Product.cost)
+        ).join(
+            Product, Product.id == ProductBatch.product_id
+        ).scalar()
         
-        for product in products:
-            last_movement = db.query(Movement).filter(
-                Movement.product_id == product.id
-            ).order_by(Movement.created_at.desc()).first()
-            
-            stock = last_movement.new_balance if last_movement else 0
-            total_items += stock
-            total_value += float(product.cost or 0) * stock
+        total_value = float(total_value_result) if total_value_result else 0.0
+        
+        # Count total active products
+        total_products = db.query(func.count(Product.id)).filter(Product.is_active == True).scalar() or 0
         
         return {
             "total_items": total_items,
             "total_value": total_value,
-            "total_products": len(products)
+            "total_products": total_products
         }
 
     @staticmethod
@@ -136,7 +137,8 @@ class ReportService:
         
         results = db.query(
             Category.name.label('category'),
-            func.abs(func.sum(Movement.quantity)).label('total_out')
+            func.abs(func.sum(Movement.quantity)).label('total_out'),
+            func.count(Movement.id).label('movement_count')
         ).join(
             Product, Product.category_id == Category.id
         ).join(
@@ -147,12 +149,15 @@ class ReportService:
         ).group_by(
             Category.id,
             Category.name
+        ).order_by(
+            func.abs(func.sum(Movement.quantity)).desc()
         ).all()
         
         return [
             {
                 "category": r.category,
-                "total_out": r.total_out
+                "total_out": r.total_out,
+                "movement_count": r.movement_count
             }
             for r in results
         ]

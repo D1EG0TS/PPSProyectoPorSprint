@@ -1,7 +1,14 @@
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, useWindowDimensions, RefreshControl, ScrollView } from 'react-native';
-import { Text, useTheme, SegmentedButtons, Card, IconButton, Chip, Button, Divider } from 'react-native-paper';
+import React, { useState, useCallback, useEffect } from 'react';
+import { View, StyleSheet, useWindowDimensions, RefreshControl, ScrollView, Pressable, Platform } from 'react-native';
+import { Text, useTheme, Card, IconButton, Chip, Button, Divider } from 'react-native-paper';
 import { BarChart, PieChart } from 'react-native-chart-kit';
+import Animated, { 
+    useSharedValue, 
+    useAnimatedStyle, 
+    withSpring,
+    interpolate,
+    Extrapolate
+} from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from 'expo-router';
 import { documentDirectory, writeAsStringAsync, EncodingType } from 'expo-file-system/legacy';
@@ -17,6 +24,35 @@ import {
     InventoryTurnover, 
     MovementDaily 
 } from '../../../../services/reportService';
+
+import { MacOSSegmentedControl } from '../../../../components/MacOSSegmentedControl';
+
+const MacOSChip = ({ icon, onPress, label }: any) => {
+    const theme = useTheme();
+    const scale = useSharedValue(1);
+
+    const animatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: scale.value }],
+    }));
+
+    return (
+        <Animated.View style={[animatedStyle, { marginRight: 8 }]}>
+            <Chip 
+                icon={icon} 
+                onPress={onPress} 
+                onPressIn={() => scale.value = withSpring(0.95)}
+                onPressOut={() => scale.value = withSpring(1)}
+                style={[
+                    styles.macOSChip, 
+                    { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.outlineVariant }
+                ]}
+                textStyle={{ color: theme.colors.onSurfaceVariant, fontWeight: '600' }}
+            >
+                {label}
+            </Chip>
+        </Animated.View>
+    );
+};
 
 export default function AdminDashboard() {
     const router = useRouter();
@@ -137,23 +173,15 @@ export default function AdminDashboard() {
 
             <View style={styles.quickActions}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <Chip icon="package-variant" onPress={() => router.push('/admin/inventory')} style={styles.quickChip}>
-                        Inventario
-                    </Chip>
-                    <Chip icon="map-marker-path" onPress={() => router.push('/admin/traceability')} style={styles.quickChip}>
-                        Trazabilidad
-                    </Chip>
-                    <Chip icon="map-marker-multiple" onPress={() => router.push('/admin/locations')} style={styles.quickChip}>
-                        Ubicaciones
-                    </Chip>
-                    <Chip icon="swap-horizontal-bold" onPress={() => router.push('/admin/movements')} style={styles.quickChip}>
-                        Movimientos
-                    </Chip>
+                    <MacOSChip icon="package-variant" onPress={() => router.push('/admin/inventory')} label="Inventario" />
+                    <MacOSChip icon="map-marker-path" onPress={() => router.push('/admin/traceability')} label="Trazabilidad" />
+                    <MacOSChip icon="map-marker-multiple" onPress={() => router.push('/admin/locations')} label="Ubicaciones" />
+                    <MacOSChip icon="swap-horizontal-bold" onPress={() => router.push('/admin/movements')} label="Movimientos" />
                 </ScrollView>
             </View>
 
             <View style={styles.filters}>
-                <SegmentedButtons
+                <MacOSSegmentedControl
                     value={period}
                     onValueChange={setPeriod}
                     buttons={[
@@ -161,7 +189,6 @@ export default function AdminDashboard() {
                         { value: '30', label: '30D' },
                         { value: '90', label: '90D' },
                     ]}
-                    style={styles.segment}
                 />
             </View>
 
@@ -173,7 +200,7 @@ export default function AdminDashboard() {
                             <Text variant="labelSmall" style={{ color: theme.colors.onPrimaryContainer }}>Valor Inventario</Text>
                         </View>
                         <Text variant="headlineSmall" style={{ color: theme.colors.onPrimaryContainer, fontWeight: 'bold' }}>
-                            ${summary?.total_value.toLocaleString()}
+                            ${(summary?.total_value || 0).toLocaleString()}
                         </Text>
                     </Card.Content>
                 </Card>
@@ -184,28 +211,28 @@ export default function AdminDashboard() {
                             <Text variant="labelSmall" style={{ color: theme.colors.onSecondaryContainer }}>Total Items</Text>
                         </View>
                         <Text variant="headlineSmall" style={{ color: theme.colors.onSecondaryContainer, fontWeight: 'bold' }}>
-                            {summary?.total_items.toLocaleString()}
+                            {(summary?.total_items || 0).toLocaleString()}
                         </Text>
                     </Card.Content>
                 </Card>
-                <Card style={[styles.kpiCard, { backgroundColor: '#fff3e0' }]}>
+                <Card style={[styles.kpiCard, { backgroundColor: theme.colors.tertiaryContainer }]}>
                     <Card.Content>
                         <View style={styles.kpiHeader}>
-                            <IconButton icon="chart-bar" size={20} iconColor="#e65100" style={{ margin: 0 }} />
-                            <Text variant="labelSmall" style={{ color: '#e65100' }}>Productos</Text>
+                            <IconButton icon="chart-bar" size={20} iconColor={theme.colors.onTertiaryContainer} style={{ margin: 0 }} />
+                            <Text variant="labelSmall" style={{ color: theme.colors.onTertiaryContainer }}>Productos</Text>
                         </View>
-                        <Text variant="headlineSmall" style={{ color: '#e65100', fontWeight: 'bold' }}>
-                            {summary?.total_products?.toLocaleString() || 0}
+                        <Text variant="headlineSmall" style={{ color: theme.colors.onTertiaryContainer, fontWeight: 'bold' }}>
+                            {(summary?.total_products || 0).toLocaleString()}
                         </Text>
                     </Card.Content>
                 </Card>
-                <Card style={[styles.kpiCard, { backgroundColor: '#e8f5e9' }]}>
+                <Card style={[styles.kpiCard, { backgroundColor: theme.colors.surfaceVariant }]}>
                     <Card.Content>
                         <View style={styles.kpiHeader}>
-                            <IconButton icon="swap-horizontal" size={20} iconColor="#2e7d32" style={{ margin: 0 }} />
-                            <Text variant="labelSmall" style={{ color: '#2e7d32' }}>Movimientos</Text>
+                            <IconButton icon="swap-horizontal" size={20} iconColor={theme.colors.onSurfaceVariant} style={{ margin: 0 }} />
+                            <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>Movimientos</Text>
                         </View>
-                        <Text variant="headlineSmall" style={{ color: '#2e7d32', fontWeight: 'bold' }}>
+                        <Text variant="headlineSmall" style={{ color: theme.colors.onSurfaceVariant, fontWeight: 'bold' }}>
                             {movements.length > 0 ? movements.reduce((acc, m) => acc + m.total_quantity, 0).toLocaleString() : 0}
                         </Text>
                     </Card.Content>
@@ -291,14 +318,12 @@ const styles = StyleSheet.create({
     quickActions: {
         marginBottom: Layout.spacing.md,
     },
-    quickChip: {
-        marginRight: 8,
+    macOSChip: {
+        borderRadius: 12,
+        borderWidth: 1,
     },
     filters: {
         marginBottom: Layout.spacing.md,
-    },
-    segment: {
-        maxWidth: 300,
     },
     kpiContainer: {
         flexDirection: 'row',

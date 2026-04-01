@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Text, Button, FAB, Chip, useTheme, Searchbar } from 'react-native-paper';
+import { View, StyleSheet, Platform } from 'react-native';
+import { Text, Button, FAB, Chip, useTheme, Searchbar, IconButton } from 'react-native-paper';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ScreenContainer } from '../../../../components/ScreenContainer';
 import { Table } from '../../../../components/Table';
@@ -8,6 +8,7 @@ import vehicleService, { Vehicle, VehicleStatus } from '../../../../services/veh
 import { usePermission } from '../../../../hooks/usePermission';
 import { AccessDenied } from '../../../../components/AccessDenied';
 import { Layout } from '../../../../constants/Layout';
+import { Colors } from '../../../../constants/Colors';
 
 const VehicleListScreen = () => {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -41,36 +42,36 @@ const VehicleListScreen = () => {
     return <AccessDenied />;
   }
 
-  const getStatusColor = (vehicle: Vehicle) => {
-    // Red: Inactive or Expired Insurance
-    if (vehicle.status !== VehicleStatus.AVAILABLE && vehicle.status !== VehicleStatus.ASSIGNED) return '#ffebee'; // Light Red background
-    
-    if (vehicle.insurance_expiration) {
-      const expDate = new Date(vehicle.insurance_expiration);
-      const now = new Date();
-      const diffTime = expDate.getTime() - now.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      
-      if (diffDays < 0) return '#ffebee'; // Expired
-      if (diffDays < 30) return '#fff8e1'; // Warning (Yellow)
-    } else {
-       // No insurance info -> Warning
-       return '#fff8e1';
+  const getStatusInfo = (status: VehicleStatus) => {
+    switch (status) {
+      case VehicleStatus.AVAILABLE:
+        return { color: '#10B981', bg: '#ECFDF5', label: 'Disponible' };
+      case VehicleStatus.ASSIGNED:
+        return { color: '#3B82F6', bg: '#DBEAFE', label: 'Asignado' };
+      case VehicleStatus.MAINTENANCE:
+        return { color: '#F59E0B', bg: '#FEF3C7', label: 'Mantenimiento' };
+      case VehicleStatus.REPAIR:
+        return { color: '#EF4444', bg: '#FEE2E2', label: 'Reparación' };
+      case VehicleStatus.INACTIVE:
+        return { color: '#6B7280', bg: '#F3F4F6', label: 'Inactivo' };
+      default:
+        return { color: '#6B7280', bg: '#F3F4F6', label: status };
     }
-    
-    return '#e8f5e9'; // Good (Green)
   };
 
-  const getStatusIcon = (vehicle: Vehicle) => {
-    if (vehicle.status !== VehicleStatus.AVAILABLE && vehicle.status !== VehicleStatus.ASSIGNED) return 'alert-circle';
+  const getInsuranceInfo = (dateStr: string | null) => {
+    if (!dateStr) return { color: '#6B7280', bg: '#F3F4F6', label: 'N/A', icon: 'alert-circle-outline' };
     
-    if (vehicle.insurance_expiration) {
-        const expDate = new Date(vehicle.insurance_expiration);
-        const now = new Date();
-        if (expDate < now) return 'alert-circle';
-    }
-    return 'check-circle';
-  }
+    const expDate = new Date(dateStr);
+    const now = new Date();
+    const diffTime = expDate.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 0) return { color: '#EF4444', bg: '#FEE2E2', label: dateStr, icon: 'alert-circle' };
+    if (diffDays < 30) return { color: '#F59E0B', bg: '#FEF3C7', label: dateStr, icon: 'clock-outline' };
+    
+    return { color: '#10B981', bg: '#ECFDF5', label: dateStr, icon: 'check-decagram-outline' };
+  };
 
   const filteredVehicles = vehicles.filter(v => 
     v.vin.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -82,45 +83,81 @@ const VehicleListScreen = () => {
   const columns = [
     { 
         key: 'license_plate', 
-        label: 'Plate', 
-        width: 100,
-        renderCell: (item: Vehicle) => <Text style={{fontWeight: 'bold'}}>{item.license_plate}</Text> 
+        label: 'Placa', 
+        width: 120,
+        renderCell: (item: Vehicle) => (
+          <View style={styles.plateContainer}>
+            <Text variant="labelLarge" style={styles.plateText}>{item.license_plate}</Text>
+          </View>
+        )
     },
     { 
         key: 'model', 
-        label: 'Brand/Model', 
-        width: 200,
-        renderCell: (item: Vehicle) => <Text>{item.brand} {item.model} ({item.year})</Text> 
+        label: 'Vehículo', 
+        width: 250,
+        renderCell: (item: Vehicle) => (
+          <View>
+            <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{item.brand} {item.model}</Text>
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{item.year} • {item.vin.substring(0, 8)}...</Text>
+          </View>
+        )
     },
     { 
         key: 'status', 
-        label: 'Status', 
-        width: 120,
-        renderCell: (item: Vehicle) => <Chip mode="outlined" style={{height: 28}} textStyle={{fontSize: 10, lineHeight: 18}}>{item.status}</Chip> 
+        label: 'Estado', 
+        width: 140,
+        renderCell: (item: Vehicle) => {
+          const info = getStatusInfo(item.status);
+          return (
+            <View style={[styles.badge, { backgroundColor: info.bg }]}>
+              <View style={[styles.dot, { backgroundColor: info.color }]} />
+              <Text variant="labelSmall" style={{ color: info.color, fontWeight: 'bold' }}>
+                {info.label.toUpperCase()}
+              </Text>
+            </View>
+          );
+        }
     },
     { 
         key: 'insurance', 
-        label: 'Insurance', 
-        width: 150,
+        label: 'Seguro', 
+        width: 160,
         renderCell: (item: Vehicle) => {
-            const color = getStatusColor(item);
-            return (
-                <View style={[styles.statusBadge, { backgroundColor: color }]}>
-                    <Text variant="bodySmall" style={{ color: '#333' }}>
-                        {item.insurance_expiration || 'N/A'}
-                    </Text>
-                </View>
-            );
+          const info = getInsuranceInfo(item.insurance_expiration);
+          return (
+            <View style={[styles.badge, { backgroundColor: info.bg, paddingLeft: 8 }]}>
+              <Chip 
+                icon={info.icon} 
+                textStyle={{ color: info.color, fontSize: 11, marginLeft: -4 }} 
+                style={{ backgroundColor: 'transparent', height: 24 }}
+              >
+                {info.label}
+              </Chip>
+            </View>
+          );
         }
     },
     { 
         key: 'actions', 
-        label: 'Actions', 
-        width: 100,
+        label: 'Acciones', 
+        width: 120,
         renderCell: (item: Vehicle) => (
-            <Button mode="text" onPress={() => router.push(`/admin/vehicles/${item.id}`)}>
-                Details
-            </Button>
+          <View style={styles.actionButtons}>
+            <IconButton
+              icon="eye-outline"
+              size={20}
+              onPress={() => router.push(`/admin/vehicles/${item.id}`)}
+              containerColor={theme.colors.surfaceVariant}
+              iconColor={theme.colors.primary}
+            />
+            <IconButton
+              icon="pencil-outline"
+              size={20}
+              onPress={() => router.push(`/admin/vehicles/${item.id}/edit`)}
+              containerColor={theme.colors.surfaceVariant}
+              iconColor={theme.colors.secondary}
+            />
+          </View>
         )
     }
   ];
@@ -128,43 +165,51 @@ const VehicleListScreen = () => {
   return (
     <ScreenContainer scrollable={false} withPadding={false}>
       <View style={styles.headerContainer}>
-        <Searchbar
-          placeholder="Search vehicles..."
-          onChangeText={setSearchQuery}
-          value={searchQuery}
-          style={styles.searchBar}
-        />
+        <View style={styles.searchWrapper}>
+          <Searchbar
+            placeholder="Buscar por placa, marca, modelo o VIN..."
+            onChangeText={setSearchQuery}
+            value={searchQuery}
+            style={styles.searchBar}
+            inputStyle={styles.searchInput}
+            iconColor={theme.colors.primary}
+          />
+        </View>
         <View style={styles.headerActions}>
             <Button 
-                mode="outlined" 
-                icon="calendar" 
+                mode="elevated" 
+                icon="calendar-month" 
                 onPress={() => router.push('/(dashboard)/admin/vehicles/calendar')}
-                style={{ marginRight: 8 }}
+                style={styles.actionButton}
+                labelStyle={styles.buttonLabel}
             >
-                Calendar
+                Calendario
             </Button>
             <Button 
                 mode="contained" 
-                icon="chart-bar" 
+                icon="chart-box-outline" 
                 onPress={() => router.push('/(dashboard)/admin/vehicles/dashboard')}
+                style={[styles.actionButton, { backgroundColor: theme.colors.primary }]}
+                labelStyle={[styles.buttonLabel, { color: theme.colors.onPrimary }]}
             >
-                Stats
+                Estadísticas
             </Button>
         </View>
       </View>
       
-      <ScreenContainer>
+      <View style={styles.tableContainer}>
         <Table
           columns={columns}
           data={filteredVehicles}
           keyExtractor={(item: Vehicle) => item.id.toString()}
           loading={loading}
-          emptyMessage="No vehicles found"
+          emptyMessage="No se encontraron vehículos"
         />
-      </ScreenContainer>
+      </View>
 
       <FAB
         icon="plus"
+        label="Nuevo Vehículo"
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         color={theme.colors.onPrimary}
         onPress={() => router.push('/(dashboard)/admin/vehicles/create')}
@@ -176,34 +221,86 @@ const VehicleListScreen = () => {
 
 const styles = StyleSheet.create({
   headerContainer: {
-    padding: Layout.spacing.md,
+    padding: Layout.spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+    gap: Layout.spacing.md,
     flexWrap: 'wrap',
-    gap: Layout.spacing.sm,
+  },
+  searchWrapper: {
+    flex: 1,
+    minWidth: 300,
   },
   headerActions: {
       flexDirection: 'row',
-      marginLeft: 'auto',
+      gap: Layout.spacing.sm,
   },
   searchBar: {
+    elevation: 0,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    height: 48,
+  },
+  searchInput: {
+    fontSize: 14,
+    minHeight: 0,
+  },
+  actionButton: {
+    borderRadius: 8,
+  },
+  buttonLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  tableContainer: {
     flex: 1,
-    minWidth: 200,
-    marginRight: 10,
+    padding: Layout.spacing.md,
+    backgroundColor: '#F9FAFB',
+  },
+  plateContainer: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignSelf: 'flex-start',
+  },
+  plateText: {
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    gap: 4,
   },
   fab: {
     position: 'absolute',
-    margin: 16,
+    margin: 24,
     right: 0,
     bottom: 0,
+    borderRadius: 16,
+    elevation: 4,
   },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  }
 });
 
 export default VehicleListScreen;

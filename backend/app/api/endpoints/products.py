@@ -99,6 +99,7 @@ def create_product(
     price: Decimal = Form(Decimal('0.00')),
     min_stock: int = Form(0),
     target_stock: int = Form(0),
+    condition_id: Optional[int] = Form(None),
     has_batch: bool = Form(False),
     has_expiration: bool = Form(False),
     is_active: bool = Form(True),
@@ -124,6 +125,7 @@ def create_product(
         price=price,
         min_stock=min_stock,
         target_stock=target_stock,
+        condition_id=condition_id,
         has_batch=has_batch,
         has_expiration=has_expiration,
         is_active=is_active,
@@ -182,6 +184,7 @@ def update_product(
     price: Optional[Decimal] = Form(None),
     min_stock: Optional[int] = Form(None),
     target_stock: Optional[int] = Form(None),
+    condition_id: Optional[int] = Form(None),
     has_batch: Optional[bool] = Form(None),
     has_expiration: Optional[bool] = Form(None),
     is_active: Optional[bool] = Form(None),
@@ -210,6 +213,7 @@ def update_product(
         price=price,
         min_stock=min_stock,
         target_stock=target_stock,
+        condition_id=condition_id,
         has_batch=has_batch,
         has_expiration=has_expiration,
         is_active=is_active,
@@ -489,21 +493,15 @@ def delete_unit(
 
 @router.get("/conditions/", response_model=List[ref_schemas.Condition])
 def read_conditions(
+    db: Session = Depends(deps.get_db),
     skip: int = 0,
     limit: int = 100,
     include_inactive: bool = False,
-    db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
     """
     Retrieve product conditions.
-    Only accessible by Admin (role 1) and SuperAdmin (role 2).
     """
-    if current_user.role_id not in [1, 2]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators can manage conditions"
-        )
     return crud_product.get_conditions(db, skip=skip, limit=limit, include_inactive=include_inactive)
 
 

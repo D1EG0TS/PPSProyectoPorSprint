@@ -23,6 +23,10 @@ class CategoryBase(BaseModel):
     name: str
     description: Optional[str] = None
     parent_id: Optional[int] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
+    is_active: bool = True
+    sort_order: int = 0
 
 class CategoryCreate(CategoryBase):
     pass
@@ -31,6 +35,10 @@ class CategoryUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     parent_id: Optional[int] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = None
 
 class Category(CategoryBase):
     id: int
@@ -40,6 +48,8 @@ class Category(CategoryBase):
 class UnitBase(BaseModel):
     name: str
     abbreviation: str
+    type: str = "count"
+    is_active: bool = True
 
 class UnitCreate(UnitBase):
     pass
@@ -47,6 +57,8 @@ class UnitCreate(UnitBase):
 class UnitUpdate(BaseModel):
     name: Optional[str] = None
     abbreviation: Optional[str] = None
+    type: Optional[str] = None
+    is_active: Optional[bool] = None
 
 class Unit(UnitBase):
     id: int

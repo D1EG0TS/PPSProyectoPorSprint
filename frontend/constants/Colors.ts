@@ -4,15 +4,28 @@ const Shared = {
   white: '#FFFFFF',
   black: '#000000',
   transparent: 'transparent',
+  // macOS Inspired System Colors
+  systemGray: '#8E8E93',
+  systemGray2: '#AEAEB2',
+  systemGray3: '#C7C7CC',
+  systemGray4: '#D1D1D6',
+  systemGray5: '#E5E5EA',
+  systemGray6: '#F2F2F7',
+  systemBlue: '#007AFF',
+  systemGreen: '#34C759',
+  systemRed: '#FF3B30',
+  systemOrange: '#FF9500',
+  systemYellow: '#FFCC00',
   // Status Colors (Modernized - inspired by Tailwind CSS)
-  success: '#16A34A', // Green 600
-  successDark: '#22C55E', // Green 500
-  danger: '#DC2626', // Red 600
-  dangerDark: '#EF4444', // Red 500
-  warning: '#D97706', // Amber 600
-  warningDark: '#F59E0B', // Amber 500
-  info: '#0284C7', // Sky 600
-  infoDark: '#0EA5E9', // Sky 500
+  success: '#34C759', 
+  danger: '#FF3B30',
+  warning: '#FF9500',
+  info: '#007AFF',
+  // Dark variants
+  successDark: '#28A745',
+  dangerDark: '#DC3545',
+  warningDark: '#E0A800',
+  infoDark: '#0062CC',
 };
 
 export const Colors = {

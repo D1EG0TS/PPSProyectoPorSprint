@@ -24,7 +24,8 @@ from app.schemas.inventory import (
     CycleCountItemResponse, CycleCountStatus, CycleCountPriority, VarianceApprovalRequest,
     ExpiringProductsResponse, ExpiringProductItem,
     LowStockResponse, LowStockItem,
-    InventorySummaryResponse, InventorySummaryCategory, InventorySummaryWarehouse
+    InventorySummaryResponse, InventorySummaryCategory, InventorySummaryWarehouse,
+    AdjustmentRequest, AdjustmentResponse, AdjustmentHistoryResponse
 )
 from app.schemas.product_location import ProductLocationAssignmentResponse
 

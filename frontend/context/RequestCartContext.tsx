@@ -19,6 +19,7 @@ interface RequestCartContextType {
   destinationWarehouseId: number | null;
   setDestinationWarehouseId: (id: number | null) => void;
   getItemCount: () => number;
+  getItemQuantity: (productId: number) => number;
 }
 
 const RequestCartContext = createContext<RequestCartContextType | undefined>(undefined);
@@ -76,6 +77,11 @@ export const RequestCartProvider = ({ children }: { children: ReactNode }) => {
     return items.reduce((total, item) => total + item.quantity, 0);
   }, [items]);
 
+  const getItemQuantity = useCallback((productId: number) => {
+    const item = items.find(i => i.product.id === productId);
+    return item ? item.quantity : 0;
+  }, [items]);
+
   return (
     <RequestCartContext.Provider
       value={{
@@ -90,6 +96,7 @@ export const RequestCartProvider = ({ children }: { children: ReactNode }) => {
         destinationWarehouseId,
         setDestinationWarehouseId,
         getItemCount,
+        getItemQuantity,
       }}
     >
       {children}

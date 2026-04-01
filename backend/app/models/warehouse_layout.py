@@ -78,7 +78,7 @@ class LayoutCell(Base):
     linked_rack = Column(String(50), nullable=True)
     linked_shelf = Column(String(50), nullable=True)
     
-    metadata = Column(JSON, nullable=True)
+    cell_metadata = Column(JSON, nullable=True)
     
     created_at = Column(Integer, nullable=False)
     updated_at = Column(Integer, nullable=True)

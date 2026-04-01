@@ -25,10 +25,13 @@ const getBaseUrl = () => {
   }
   
   // Use hostUri for dev environment on mobile devices
-  const debuggerHost = Constants.expoConfig?.hostUri;
+  const debuggerHost = Constants.expoConfig?.hostUri || 
+                       (Constants as any).linkingUri || 
+                       (Constants as any).manifest?.debuggerHost;
+  
   const devHost = debuggerHost?.split(':')[0];
 
-  if (devHost) {
+  if (devHost && devHost !== 'localhost' && devHost !== '127.0.0.1') {
     return `http://${devHost}:8000`;
   }
 
@@ -40,7 +43,7 @@ export const API_URL = getBaseUrl();
 console.log('API URL configured as:', API_URL);
 
 export const getImageUrl = (path: string | null | undefined) => {
-  if (!path) return 'https://via.placeholder.com/300';
+  if (!path) return 'https://placehold.co/300x300/F2F2F7/86868B?text=No+Image';
   if (path.startsWith('http')) return path;
   // Handle relative paths correctly
   const cleanPath = path.startsWith('/') ? path.substring(1) : path;
@@ -91,17 +94,19 @@ api.interceptors.response.use(
   async (error) => {
     const isReports404 = error.response?.status === 404 && String(error.config?.url || '').startsWith('/reports/');
     const logFn = isReports404 ? console.warn : console.error;
-    logFn('[API Error]', {
+    logFn(isReports404 ? '[API Warning]' : '[API Error]', {
       message: error.message,
+      method: error.config?.method?.toUpperCase(),
       url: error.config?.url,
       baseURL: error.config?.baseURL,
       status: error.response?.status,
-      data: error.response?.data
+      data: error.response?.data,
+      requestData: error.config?.data,
     });
     const originalRequest = error.config;
 
     // If error is 401 and we haven't tried to refresh yet
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {

@@ -1,6 +1,6 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useColorScheme as useDeviceColorScheme } from 'react-native';
+import { useColorScheme as useDeviceColorScheme, View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MD3Theme, Provider as PaperProvider } from 'react-native-paper';
 import { AppLightTheme, AppDarkTheme } from '../constants/Theme';
@@ -53,8 +53,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const theme = isDark ? AppDarkTheme : AppLightTheme;
 
+  useEffect(() => {
+      console.log('ThemeContext: isReady:', isReady, 'isDark:', isDark);
+  }, [isReady, isDark]);
+
   if (!isReady) {
-    return null; // Or a splash screen
+    return (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
+            <Text>Iniciando Tema...</Text>
+        </View>
+    );
   }
 
   return (

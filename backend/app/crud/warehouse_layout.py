@@ -315,7 +315,7 @@ def export_layout(db: Session, layout_id: int) -> dict:
                 "linked_aisle": c.linked_aisle,
                 "linked_rack": c.linked_rack,
                 "linked_shelf": c.linked_shelf,
-                "metadata": c.metadata
+                "metadata": c.cell_metadata
             }
             for c in cells
         ],
@@ -357,7 +357,7 @@ def import_layout(db: Session, warehouse_id: int, data: dict, user_id: int) -> W
                 linked_aisle=c.get("linked_aisle"),
                 linked_rack=c.get("linked_rack"),
                 linked_shelf=c.get("linked_shelf"),
-                metadata=c.get("metadata")
+                cell_metadata=c.get("metadata")
             )
             for c in cells_data
         ]

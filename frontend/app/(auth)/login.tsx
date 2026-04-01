@@ -77,10 +77,11 @@ export default function LoginScreen() {
           label="Correo Electrónico"
           autoCapitalize="none"
           keyboardType="email-address"
+          autoComplete="email"
           testID="email-input"
           style={styles.input}
-          outlineColor={theme.border}
-          activeOutlineColor={theme.primary}
+          outlineColor="#E0E0E0"
+          activeOutlineColor={Colors.primary}
         />
 
         <Input
@@ -88,11 +89,12 @@ export default function LoginScreen() {
           control={control}
           label="Contraseña"
           secureTextEntry
+          autoComplete="password"
           testID="password-input"
           onSubmitEditing={handleSubmit(onSubmit)}
           style={styles.input}
-          outlineColor={theme.border}
-          activeOutlineColor={theme.primary}
+          outlineColor="#E0E0E0"
+          activeOutlineColor={Colors.primary}
         />
 
         <View style={styles.row}>
@@ -240,8 +242,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   input: {
-    backgroundColor: 'transparent',
-    marginBottom: 4,
+    backgroundColor: '#FFFFFF',
+    marginBottom: 12,
   },
   row: {
     flexDirection: 'row',
