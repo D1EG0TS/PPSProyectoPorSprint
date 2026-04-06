@@ -282,3 +282,35 @@ a1b2c3d fix: correct prisma generate command in Dockerfile.api
 ```
 c2c544e fix: add API proxy to eliminate CORS issues with cookies
 ```
+
+---
+
+## Scripts de Utilidad
+
+### Iniciar todos los servicios
+
+```bash
+./scripts/start-services.sh
+```
+
+Este script:
+
+1. Inicia contenedores Docker (PostgreSQL, Redis, API)
+2. Espera a que los servicios estén listos
+3. Inicia el servidor web en segundo plano
+4. Muestra las URLs y credenciales de prueba
+
+### Iniciar servicios manualmente
+
+```bash
+# Docker
+docker compose up -d
+
+# API (ya corre en Docker)
+# Puerto: 3001
+
+# Web
+cd apps/web && pnpm dev
+# O con setsid para persistencia:
+setsid bash -c 'cd apps/web && pnpm dev' > /tmp/web.log 2>&1 &
+```
