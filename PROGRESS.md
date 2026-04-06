@@ -293,7 +293,7 @@ El middleware intercepta todas las requests a `/api/*`:
 ### Commits
 
 ```
-xxxxxxx fix: implement middleware for cookie domain rewriting
+ec89439 fix: implement middleware for secure cookie domain rewriting
 ```
 
 ---
