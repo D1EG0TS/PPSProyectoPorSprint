@@ -99,6 +99,23 @@ model FailedLogin {
   @@index([ip])
 }
 
+model RegistrationCode {
+  id          String    @id @default(uuid())
+  email       String
+  code        String    // 6 dígitos, hasheado con bcrypt
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  expiresAt   DateTime
+  verifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  firstName   String?
+  lastName    String?
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
 // ============================================================================
 // ROLES & PERMISSIONS (RBAC)
 // ============================================================================

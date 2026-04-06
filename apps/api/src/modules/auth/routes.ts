@@ -2,6 +2,8 @@ import { FastifyInstance } from "fastify";
 import {
   loginHandler,
   registerHandler,
+  registerRequestHandler,
+  registerVerifyHandler,
   logoutHandler,
   refreshHandler,
   meHandler,
@@ -22,6 +24,8 @@ import {
 import {
   loginSchema,
   registerSchema,
+  registerRequestSchema,
+  registerVerifySchema,
   refreshTokenSchema,
   logoutSchema,
   requestPasswordResetSchema,
@@ -39,6 +43,16 @@ export async function authRoutes(fastify: FastifyInstance) {
     "/register",
     { schema: { body: registerSchema } },
     registerHandler,
+  );
+  fastify.post(
+    "/register/request",
+    { schema: { body: registerRequestSchema } },
+    registerRequestHandler,
+  );
+  fastify.post(
+    "/register/verify",
+    { schema: { body: registerVerifySchema } },
+    registerVerifyHandler,
   );
   fastify.post("/refresh", refreshHandler);
   fastify.post(

@@ -23,6 +23,22 @@ export const registerSchema = z.object({
   roleId: z.string().uuid("ID de rol inválido").optional(),
 });
 
+export const registerRequestSchema = z.object({
+  email: z.string().email("Email inválido"),
+  firstName: z.string().min(1, "Nombre requerido").max(100),
+  lastName: z.string().min(1, "Apellido requerido").max(100),
+});
+
+export const registerVerifySchema = z.object({
+  email: z.string().email("Email inválido"),
+  code: z.string().length(6, "El código debe tener 6 dígitos"),
+  password: z
+    .string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .regex(/[A-Z]/, "Debe contener al menos 1 mayúscula")
+    .regex(/[0-9]/, "Debe contener al menos 1 número"),
+});
+
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1, "Refresh token requerido"),
 });
@@ -163,6 +179,8 @@ export const queryAuditSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type RegisterRequestInput = z.infer<typeof registerRequestSchema>;
+export type RegisterVerifyInput = z.infer<typeof registerVerifySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type LogoutInput = z.infer<typeof logoutSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;

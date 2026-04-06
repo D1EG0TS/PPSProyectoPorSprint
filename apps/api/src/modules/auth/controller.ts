@@ -2,6 +2,8 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import type {
   LoginInput,
   RegisterInput,
+  RegisterRequestInput,
+  RegisterVerifyInput,
   RefreshTokenInput,
   LogoutInput,
   RequestPasswordResetInput,
@@ -15,12 +17,17 @@ import {
   getAccessTokenExpiry,
   REFRESH_TOKEN_COOKIE_NAME,
   buildUserTokenPayload,
+  hashPassword,
+  bcrypt,
 } from "@exproof/auth";
-import { hashPassword, comparePassword } from "@exproof/auth";
+import { comparePassword } from "@exproof/auth";
 import { randomBytes } from "crypto";
+import { sendRegistrationCode } from "@exproof/email";
 
 type LoginRequest = FastifyRequest<{ Body: LoginInput }>;
 type RegisterRequest = FastifyRequest<{ Body: RegisterInput }>;
+type RegisterRequestHandler = FastifyRequest<{ Body: RegisterRequestInput }>;
+type RegisterVerifyHandler = FastifyRequest<{ Body: RegisterVerifyInput }>;
 type RefreshRequest = FastifyRequest<{ Body: RefreshTokenInput }>;
 type LogoutRequest = FastifyRequest<{ Body: LogoutInput }>;
 type RequestPasswordResetRequest = FastifyRequest<{
@@ -418,6 +425,233 @@ export async function registerHandler(
           `${rp.permission.module}:${rp.permission.action}`,
       ),
     }),
+  ]);
+
+  await prisma.session.create({
+    data: {
+      userId: user.id,
+      refreshToken,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { password: _, ...userWithoutPassword } = user;
+
+  setRefreshTokenCookie(reply, refreshToken);
+
+  return reply.status(201).send({
+    success: true,
+    data: {
+      user: {
+        ...userWithoutPassword,
+        permissions: user.role.permissions.map(
+          (rp: { permission: { module: string; action: string } }) =>
+            `${rp.permission.module}:${rp.permission.action}`,
+        ),
+      },
+      tokens: {
+        accessToken,
+        expiresIn: getAccessTokenExpiry(),
+      },
+    },
+  });
+}
+
+const ALLOWED_DOMAIN = "@exprooftecmx.com";
+const REGISTRATION_CODE_EXPIRY_MINUTES = 15;
+
+function generateSixDigitCode(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+export async function registerRequestHandler(
+  request: RegisterRequestHandler,
+  reply: FastifyReply,
+) {
+  const { email, firstName, lastName } = request.body;
+
+  if (!email.toLowerCase().endsWith(ALLOWED_DOMAIN)) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "INVALID_DOMAIN",
+        message: `Solo se permiten correos con dominio ${ALLOWED_DOMAIN}`,
+      },
+    });
+  }
+
+  const existingUser = await prisma.user.findUnique({ where: { email } });
+  if (existingUser) {
+    return reply.status(409).send({
+      success: false,
+      error: {
+        code: "EMAIL_EXISTS",
+        message: "El email ya está registrado",
+      },
+    });
+  }
+
+  await prisma.registrationCode.deleteMany({
+    where: { email },
+  });
+
+  const code = generateSixDigitCode();
+  const hashedCode = await bcrypt.hash(code, 10);
+  const expiresAt = new Date(
+    Date.now() + REGISTRATION_CODE_EXPIRY_MINUTES * 60 * 1000,
+  );
+
+  await prisma.registrationCode.create({
+    data: {
+      email,
+      code: hashedCode,
+      firstName,
+      lastName,
+      expiresAt,
+      maxAttempts: 3,
+    },
+  });
+
+  const emailResult = await sendRegistrationCode(
+    email,
+    firstName,
+    code,
+    REGISTRATION_CODE_EXPIRY_MINUTES,
+  );
+
+  if (!emailResult.success) {
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[DEV] Registration code for ${email}: ${code}`);
+      return reply.send({
+        success: true,
+        message: "Código de verificación (modo desarrollo)",
+        devCode: code,
+      });
+    }
+
+    return reply.status(500).send({
+      success: false,
+      error: {
+        code: "EMAIL_FAILED",
+        message: "No se pudo enviar el código de verificación",
+      },
+    });
+  }
+
+  return reply.send({
+    success: true,
+    message: "Código de verificación enviado a tu correo",
+  });
+}
+
+export async function registerVerifyHandler(
+  request: RegisterVerifyHandler,
+  reply: FastifyReply,
+) {
+  const { email, code, password } = request.body;
+
+  const registrationCode = await prisma.registrationCode.findFirst({
+    where: {
+      email,
+      verifiedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (!registrationCode) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "CODE_NOT_FOUND",
+        message: "Código de verificación no encontrado o expirado",
+      },
+    });
+  }
+
+  if (registrationCode.attempts >= registrationCode.maxAttempts) {
+    await prisma.registrationCode.update({
+      where: { id: registrationCode.id },
+      data: { expiresAt: new Date() },
+    });
+
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "MAX_ATTEMPTS",
+        message:
+          "Has excedido el número máximo de intentos. Solicita un nuevo código.",
+      },
+    });
+  }
+
+  const isValid = await bcrypt.compare(code, registrationCode.code);
+
+  if (!isValid) {
+    await prisma.registrationCode.update({
+      where: { id: registrationCode.id },
+      data: { attempts: { increment: 1 } },
+    });
+
+    const attemptsRemaining =
+      registrationCode.maxAttempts - registrationCode.attempts - 1;
+
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "INVALID_CODE",
+        message: "Código de verificación inválido",
+        attemptsRemaining,
+      },
+    });
+  }
+
+  const role = await prisma.role.findUnique({
+    where: { slug: "operative" },
+  });
+
+  if (!role || !role.hasAccount) {
+    return reply.status(500).send({
+      success: false,
+      error: {
+        code: "ROLE_ERROR",
+        message: "Error al configurar el rol del usuario",
+      },
+    });
+  }
+
+  const hashedPassword = await hashPassword(password);
+
+  const user = await prisma.user.create({
+    data: {
+      email,
+      password: hashedPassword,
+      firstName: registrationCode.firstName || "Usuario",
+      lastName: registrationCode.lastName || "Nuevo",
+      roleId: role.id,
+    },
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: { permission: true },
+          },
+        },
+      },
+    },
+  });
+
+  await prisma.registrationCode.update({
+    where: { id: registrationCode.id },
+    data: { verifiedAt: new Date() },
+  });
+
+  const tokenPayload = buildUserTokenPayload(user);
+
+  const [accessToken, refreshToken] = await Promise.all([
+    generateAccessToken(tokenPayload),
+    generateRefreshToken(tokenPayload),
   ]);
 
   await prisma.session.create({

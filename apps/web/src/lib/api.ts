@@ -78,6 +78,13 @@ export const authApi = {
     firstName: string;
     lastName: string;
   }) => api.post("/auth/register", data),
+  registerRequest: (data: {
+    email: string;
+    firstName: string;
+    lastName: string;
+  }) => api.post("/auth/register/request", data),
+  registerVerify: (data: { email: string; code: string; password: string }) =>
+    api.post("/auth/register/verify", data),
   logout: (token?: string) => api.post("/auth/logout", {}, token),
   refresh: () => api.post("/auth/refresh", {}),
   me: (token: string) => api.get("/auth/me", token),

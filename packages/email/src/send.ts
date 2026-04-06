@@ -3,6 +3,7 @@ import { config } from "./config";
 import { emailVerificationTemplate } from "./templates/email-verification";
 import { passwordResetTemplate } from "./templates/password-reset";
 import { welcomeTemplate } from "./templates/welcome";
+import { registrationCodeTemplate } from "./templates/registration-code";
 
 const resend = new Resend(config.resend.apiKey);
 
@@ -78,6 +79,21 @@ export async function sendWelcome(
   const template = welcomeTemplate({
     firstName,
     appUrl: config.email.appUrl,
+  });
+
+  return sendEmail({ to, ...template });
+}
+
+export async function sendRegistrationCode(
+  to: string,
+  firstName: string,
+  code: string,
+  expiresMinutes: number = 15,
+): Promise<{ success: boolean; error?: string }> {
+  const template = registrationCodeTemplate({
+    firstName,
+    code,
+    expiresMinutes,
   });
 
   return sendEmail({ to, ...template });

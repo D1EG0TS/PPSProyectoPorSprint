@@ -4,4 +4,5 @@ export {
   sendEmailVerification,
   sendPasswordReset,
   sendWelcome,
+  sendRegistrationCode,
 } from "./send";
