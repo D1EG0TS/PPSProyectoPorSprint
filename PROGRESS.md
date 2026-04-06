@@ -280,5 +280,5 @@ a1b2c3d fix: correct prisma generate command in Dockerfile.api
 ### Commits
 
 ```
-xxxxxxx fix: add API proxy to eliminate CORS issues with cookies
+c2c544e fix: add API proxy to eliminate CORS issues with cookies
 ```
