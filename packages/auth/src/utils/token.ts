@@ -50,7 +50,7 @@ export function buildUserTokenPayload(user: {
 export async function generateAccessToken(
   payload: Omit<TokenPayload, "type">,
 ): Promise<string> {
-  return new jose.SignJWT({ ...payload })
+  return new jose.SignJWT({ ...payload, type: "access" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(ACCESS_TOKEN_EXPIRES)
@@ -60,7 +60,7 @@ export async function generateAccessToken(
 export async function generateRefreshToken(
   payload: Omit<TokenPayload, "type">,
 ): Promise<string> {
-  return new jose.SignJWT({ ...payload })
+  return new jose.SignJWT({ ...payload, type: "refresh" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(REFRESH_TOKEN_EXPIRES)

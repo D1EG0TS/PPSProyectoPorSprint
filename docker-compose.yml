@@ -1,4 +1,4 @@
-version: '3.9'
+version: "3.9"
 
 services:
   postgres:
@@ -42,7 +42,7 @@ services:
     environment:
       DATABASE_URL: postgresql://exproof_admin:${DB_PASSWORD:-exproof_dev_password}@postgres:5432/exproof_db
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-change_this_secret_in_production}
+      JWT_SECRET: ${JWT_SECRET:-lPCPUsMS3cpBpoaTO3qkKNRjR/bUUbP8ej0bIhpPBYwGjIcOIalP1/tjgLxPEGGErig+QXvPInF/PQOfcEtC3w==}
       NODE_ENV: development
       API_PORT: 3001
       ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:3002"

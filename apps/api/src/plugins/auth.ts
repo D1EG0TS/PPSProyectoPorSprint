@@ -21,7 +21,6 @@ export async function authPlugin(fastify: FastifyInstance) {
   fastify.addHook(
     "onRequest",
     async (request: FastifyRequest, reply: FastifyReply) => {
-      // Skip auth for public routes
       const publicRoutes = [
         "/health",
         "/auth/login",
@@ -29,12 +28,18 @@ export async function authPlugin(fastify: FastifyInstance) {
         "/auth/refresh",
         "/docs",
       ];
+
       if (publicRoutes.some((route) => request.url.startsWith(route))) {
         return;
       }
 
       const authHeader = request.headers.authorization;
+
       if (!authHeader?.startsWith("Bearer ")) {
+        fastify.log.info(
+          { authHeader, url: request.url },
+          "[Auth] No Bearer token",
+        );
         return reply.status(401).send({
           success: false,
           error: {
@@ -52,7 +57,6 @@ export async function authPlugin(fastify: FastifyInstance) {
           throw new Error("Token inválido");
         }
 
-        // Verify user still exists and is active
         const user = await prisma.user.findUnique({
           where: { id: payload.sub },
           include: {
@@ -81,7 +85,11 @@ export async function authPlugin(fastify: FastifyInstance) {
               `${rp.permission.module}:${rp.permission.action}`,
           ),
         };
-      } catch {
+      } catch (error) {
+        fastify.log.error(
+          { error, url: request.url },
+          "[Auth] Token verification failed",
+        );
         return reply.status(401).send({
           success: false,
           error: {

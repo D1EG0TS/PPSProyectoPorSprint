@@ -752,52 +752,65 @@ export async function revokeAllSessionsHandler(
 }
 
 export async function meHandler(request: FastifyRequest, reply: FastifyReply) {
-  if (!request.user) {
+  const authHeader = request.headers.authorization;
+
+  if (!authHeader?.startsWith("Bearer ")) {
     return reply.status(401).send({
       success: false,
       error: {
         code: "UNAUTHORIZED",
-        message: "No autenticado",
+        message: "Token de autenticación requerido",
       },
     });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: request.user.id },
-    include: {
-      role: {
-        include: {
-          permissions: {
-            include: { permission: true },
+  try {
+    const token = authHeader.substring(7);
+    const payload = await verifyToken(token);
+
+    if (payload.type !== "access") {
+      throw new Error("Token inválido");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: {
+        role: {
+          include: {
+            permissions: {
+              include: { permission: true },
+            },
           },
         },
       },
-    },
-  });
+    });
 
-  if (!user || !user.isActive) {
-    return reply.status(404).send({
+    if (!user || !user.isActive) {
+      throw new Error("Usuario no encontrado o inactivo");
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: _, ...userWithoutPassword } = user;
+
+    return reply.send({
+      success: true,
+      data: {
+        ...userWithoutPassword,
+        permissions: user.role.permissions.map(
+          (rp: { permission: { module: string; action: string } }) =>
+            `${rp.permission.module}:${rp.permission.action}`,
+        ),
+      },
+    });
+  } catch (error) {
+    return reply.status(401).send({
       success: false,
       error: {
-        code: "USER_NOT_FOUND",
-        message: "Usuario no encontrado",
+        code: "UNAUTHORIZED",
+        message: "Token inválido o expirado",
       },
     });
   }
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { password: _, ...userWithoutPassword } = user;
-
-  return reply.send({
-    success: true,
-    data: {
-      ...userWithoutPassword,
-      permissions: user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    },
-  });
 }
 
 export async function listSessionsHandler(

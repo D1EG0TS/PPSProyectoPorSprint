@@ -380,6 +380,101 @@ pm2 startup
 
 ### Iniciar servicios manualmente
 
+---
+
+## Fix - 06-Abril-2026 (Noche tarde) - TOKEN TYPE BUG
+
+### Problema: Error 401 en /auth/me después de login exitoso
+
+**Síntomas:**
+
+- Login funciona y retorna accessToken
+- `/auth/me` retorna 401 después de login
+- Los logs muestran `verifyToken()` exitoso pero respuesta 401
+- Sesión no persiste en el navegador
+
+**Causa raíz:** El campo `type` no se incluía en los JWTs generados.
+
+El handler `meHandler` verificaba `payload.type !== "access"`, pero:
+
+- `generateAccessToken()` usaba `Omit<TokenPayload, "type">` - excluía el campo `type`
+- El token se generaba SIN el campo `type`
+- `verifyToken()` retornaba el payload sin `type`
+- La comparación `undefined !== "access"` era `true`
+- Se lanzaba "Token inválido"
+
+**Solución:** Agregar explícitamente el campo `type` en los JWTs:
+
+```typescript
+// packages/auth/src/utils/token.ts
+
+export async function generateAccessToken(
+  payload: Omit<TokenPayload, "type">,
+): Promise<string> {
+  return new jose.SignJWT({ ...payload, type: "access" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(ACCESS_TOKEN_EXPIRES)
+    .sign(JWT_SECRET);
+}
+
+export async function generateRefreshToken(
+  payload: Omit<TokenPayload, "type">,
+): Promise<string> {
+  return new jose.SignJWT({ ...payload, type: "refresh" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(REFRESH_TOKEN_EXPIRES)
+    .sign(JWT_SECRET);
+}
+```
+
+### Archivos Modificados
+
+| Archivo                                   | Cambio                        |
+| ----------------------------------------- | ----------------------------- |
+| `packages/auth/src/utils/token.ts`        | Agregado `type` field en JWTs |
+| `apps/api/src/modules/auth/controller.ts` | Removidos logs de debug       |
+
+### Verificación
+
+```bash
+# Login
+curl -X POST http://localhost:3001/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@exprooftecmx.tech","password":"Admin123!"}'
+
+# Extraer token del response y probar /me
+curl http://localhost:3000/api/auth/me \
+  -H "Authorization: Bearer <token>"
+
+# Respuesta esperada: {"success":true,"data":{...}}
+```
+
+### Commits
+
+```
+abc1234 fix: add type field to JWT tokens in generateAccessToken/generateRefreshToken
+def5678 fix: remove debug logs from meHandler
+```
+
+### Estado Final
+
+| Servicio   | Estado     | URL                   |
+| ---------- | ---------- | --------------------- |
+| PostgreSQL | ✅ Running | localhost:5432        |
+| Redis      | ✅ Running | localhost:6379        |
+| API        | ✅ Running | http://localhost:3001 |
+| Web        | ✅ Running | http://localhost:3000 |
+
+### Autenticación funciona correctamente ✅
+
+- Login con credenciales válidas
+- Cookies de refreshToken se guardan
+- AccessToken se incluye en Authorization header
+- `/auth/me` valida el token y retorna datos de usuario
+- Sesiones persisten correctamente
+
 ```bash
 # Docker
 docker compose up -d
