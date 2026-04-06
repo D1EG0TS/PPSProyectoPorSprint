@@ -24,7 +24,12 @@ export const registerSchema = z.object({
 });
 
 export const registerRequestSchema = z.object({
-  email: z.string().email("Email inválido"),
+  email: z
+    .string()
+    .email("Email inválido")
+    .refine((email) => /^[\w.-]+@exprooftecmx\.com$/i.test(email), {
+      message: "Solo se permiten correos con dominio @exprooftecmx.com",
+    }),
   firstName: z.string().min(1, "Nombre requerido").max(100),
   lastName: z.string().min(1, "Apellido requerido").max(100),
 });
