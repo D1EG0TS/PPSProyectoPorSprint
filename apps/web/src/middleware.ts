@@ -1,78 +1,75 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_URL = "http://localhost:3001";
 
 export async function middleware(request: NextRequest) {
   const url = new URL(request.url);
-  const apiPath = url.pathname.replace(/^\/api/, "");
+  const apiPath = url.pathname.replace(/^\/api/, "") || "/";
   const apiUrl = `${API_URL}${apiPath}${url.search}`;
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-
-  request.headers.forEach((value, key) => {
-    if (key.toLowerCase() !== "host") {
-      headers[key] = value;
-    }
-  });
+  console.log("[Middleware] Processing:", request.method, apiUrl);
 
   let body: string | undefined;
   if (request.method !== "GET" && request.method !== "HEAD") {
-    try {
-      body = await request.text();
-    } catch {
-      body = undefined;
-    }
+    body = await request.text();
+    console.log("[Middleware] Body:", body);
   }
 
   try {
     const apiResponse = await fetch(apiUrl, {
       method: request.method,
-      headers,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
       body,
-      credentials: "include",
     });
 
-    const responseHeaders: Record<string, string> = {
-      "Content-Type":
-        apiResponse.headers.get("Content-Type") || "application/json",
-    };
+    console.log("[Middleware] API Response Status:", apiResponse.status);
 
-    const setCookieHeaders = apiResponse.headers.getSetCookie();
+    const responseText = await apiResponse.text();
+    console.log("[Middleware] API Response:", responseText.substring(0, 200));
 
     let responseData;
     try {
-      responseData = await apiResponse.json();
+      responseData = JSON.parse(responseText);
     } catch {
-      responseData = { message: "Invalid response from API" };
+      responseData = { raw: responseText };
     }
 
     const newResponse = NextResponse.json(responseData, {
       status: apiResponse.status,
-      headers: responseHeaders,
     });
 
+    const setCookieHeaders = apiResponse.headers.getSetCookie();
+    console.log("[Middleware] Set-Cookie headers:", setCookieHeaders.length);
+
+    const frontendHost = request.headers.get("host") || "localhost:3000";
+
     setCookieHeaders.forEach((cookie) => {
-      const fixedCookie = cookie
+      let fixedCookie = cookie
         .replace(/Domain=[^;]+;?/gi, "")
-        .replace(/;?\s*Secure/gi, "")
-        .replace(/;?\s*SameSite=none/gi, "; SameSite=Lax");
+        .replace(/;?\s*Secure/gi, "");
 
-      const hasSameSite = /SameSite=/i.test(fixedCookie);
-      const finalCookie = hasSameSite
-        ? fixedCookie
-        : fixedCookie.replace(/(.*;)/, "$1 SameSite=Lax;");
+      if (!fixedCookie.toLowerCase().includes("samesite=")) {
+        fixedCookie = fixedCookie.replace(/(.*;)/, "$1 SameSite=Lax;");
+      } else {
+        fixedCookie = fixedCookie.replace(/SameSite=none/gi, "SameSite=Lax");
+      }
 
-      newResponse.headers.append("Set-Cookie", finalCookie);
+      console.log(
+        "[Middleware] Setting cookie:",
+        fixedCookie.substring(0, 100),
+      );
+      newResponse.headers.append("Set-Cookie", fixedCookie);
     });
 
     return newResponse;
   } catch (error) {
-    console.error("[Middleware] Proxy error:", error);
+    console.error("[Middleware] Error:", error);
     return NextResponse.json(
-      { success: false, error: { message: "Failed to connect to API" } },
+      { success: false, error: { message: "Proxy error" } },
       { status: 502 },
     );
   }

@@ -322,6 +322,41 @@ Este script:
 1. Inicia contenedores Docker (PostgreSQL, Redis, API)
 2. Espera a que los servicios estén listos
 3. Inicia el servidor web en segundo plano
+
+### PM2 - Gestión de Procesos
+
+El servidor web se gestiona con PM2 para mantenerlo corriendo de forma persistente.
+
+#### Comandos PM2
+
+```bash
+# Ver estado
+pm2 status
+
+# Ver logs
+pm2 logs exproof-web
+
+# Reiniciar
+pm2 restart exproof-web
+
+# Detener
+pm2 stop exproof-web
+
+# Monitoreo
+pm2 monit
+```
+
+#### Auto-inicio en reboot
+
+```bash
+pm2 save
+pm2 startup
+```
+
+#### Archivos de configuración
+
+- `ecosystem.config.js` - Configuración de PM2
+
 4. Muestra las URLs y credenciales de prueba
 
 ### Iniciar servicios manualmente
