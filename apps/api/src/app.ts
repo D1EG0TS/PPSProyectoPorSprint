@@ -35,21 +35,35 @@ export async function buildApp(): Promise<FastifyInstance> {
         return callback(null, true);
       }
 
+      const allowedOrigins = [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://10.0.2.2:3000",
+        "http://10.0.2.2:3001",
+      ];
+
       const allowedPatterns = [
-        /^http:\/\/localhost(:\d+)?$/,
-        /^http:\/\/127\.0\.0\.1(:\d+)?$/,
-        /^http:\/\/10\.0\.2\.2(:\d+)?$/,
         /^http:\/\/192\.168\.1\.\d{1,3}(:\d+)?$/,
         /^http:\/\/172\.1[789]\.\d{1,3}\.\d{1,3}(:\d+)?$/,
       ];
 
-      if (allowedPatterns.some((pattern) => pattern.test(origin))) {
-        return callback(null, true);
+      const isAllowedOrigin = allowedOrigins.includes(origin);
+      const isAllowedPattern = allowedPatterns.some((pattern) =>
+        pattern.test(origin),
+      );
+
+      if (isAllowedOrigin || isAllowedPattern) {
+        return callback(null, origin);
       }
 
       callback(new Error("Origin no permitido"), false);
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["set-cookie"],
   });
 
   await appWithProvider.register(cookie, {
