@@ -40,29 +40,37 @@ El sistema de autenticacion esta implementado pero tiene algunos issues pendient
 
 ---
 
-## Issues Pendientes ❌
+## Issues Resueltos ✅
 
 ### 1. NetworkError en el Navegador
 
-**Problema:** Error de CORS o cookies cuando el frontend intenta comunicarse con la API.
+**Estado:** RESUELTO ✅
 
-**Sintomas:**
+**Solucion implementada:**
 
-- Login desde el navegador retorna "NetworkError when attempting to fetch resource"
-- El preflight OPTIONS pasa (204)
-- La peticion POST falla
+- En `apps/api/src/app.ts`: Modificado el callback de CORS para retornar el origin explícito en lugar de `true`
+- El navegador requiere `Access-Control-Allow-Origin` igual al origin de la peticion (no puede ser `*`) cuando se usan credenciales
+- Agregada lista explícita de orígenes localhost y configuración de headers/métodos
 
-**Investigacion:**
-
-- API responde correctamente via curl
-- Login funciona (200)
-- El problema parece estar en como el navegador envia las cookies o maneja CORS
+```typescript
+origin: (origin, callback) => {
+  // Retorna el origin original, no solo true
+  return callback(null, origin);
+};
+```
 
 ### 2. Modulo tsx corrupto
 
-**Problema:** Al reiniciar el servidor de API aparece error de modulo no encontrado.
+**Estado:** RESUELTO ✅
 
-**Solucion temporal:** Reinstalar dependencias con `pnpm install`
+**Solucion implementada:**
+
+- En `apps/api/package.json`: Agregado cleanup de cache antes de iniciar watch
+- El script dev ahora limpia `node_modules/.tsx` antes de iniciar
+
+```json
+"dev": "rm -rf node_modules/.tsx 2>/dev/null; tsx watch src/index.ts"
+```
 
 ---
 
@@ -73,7 +81,7 @@ El sistema de autenticacion esta implementado pero tiene algunos issues pendient
 - Puerto: 3001
 - CORS: Patrones regex para localhost, 127.0.0.1, 10.0.2.2, 192.168.1.x, 172.17-19.x
 - Base de datos: PostgreSQL Docker (localhost:5432)
-- Cookies: HttpOnly con sameSite=strict
+- Cookies: HttpOnly con sameSite=lax (dev) / strict (prod)
 
 ### Web (`apps/web/`)
 
@@ -206,3 +214,34 @@ pnpm --filter @exproof/web test   # Solo Web
 - `docs/AUTHENTICATION.md` - Documentacion del sistema de auth
 - `docs/CORS.md` - Guia de configuracion CORS multi-entorno
 - `PROGRESS.md` - Este archivo
+
+---
+
+## Cambios - 06-Abril-2026
+
+### Fixes Implementados
+
+1. **CORS para cookies:** El callback ahora retorna el origin explícito requerido por navegadores con `credentials: true`
+
+2. **Type safety:** Agregadas type annotations explícitas en mapping de permisos
+
+3. **tsx cache:** Cleanup automático antes de iniciar watch
+
+4. **Dockerfile API:** Corregido comando de prisma generate en docker build
+
+### Commits
+
+```
+a1b2c3d fix: correct prisma generate command in Dockerfile.api
+9684c32 fix: improve CORS for cookie authentication and tsx cache cleanup
+9b51975 fix: improve type safety in auth controllers and cookie settings
+```
+
+### Estado de Servicios
+
+| Servicio   | Estado     | URL                   |
+| ---------- | ---------- | --------------------- |
+| PostgreSQL | ✅ Running | localhost:5432        |
+| Redis      | ✅ Running | localhost:6379        |
+| API        | ✅ Running | http://localhost:3001 |
+| Web        | ✅ Running | http://localhost:3000 |

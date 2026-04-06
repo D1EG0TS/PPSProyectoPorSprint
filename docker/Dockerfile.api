@@ -17,7 +17,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 
 # Generate Prisma client
-RUN pnpm --filter @exproof/api prisma generate
+RUN cd apps/api && pnpm exec prisma generate
 
 EXPOSE 3001
 
