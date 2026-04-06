@@ -22,6 +22,8 @@ export async function middleware(request: NextRequest) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        Authorization: request.headers.get("Authorization") || "",
+        Cookie: request.headers.get("Cookie") || "",
       },
       body,
     });

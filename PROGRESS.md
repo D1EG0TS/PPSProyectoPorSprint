@@ -307,6 +307,25 @@ ec89439 fix: implement middleware for secure cookie domain rewriting
 
 **Solución:** Leer el body como texto con `await request.text()` antes de enviarlo al backend.
 
+### Problema: Error 401 Unauthorized
+
+**Causa raíz:** El middleware NO reenviaba los headers `Authorization` y `Cookie` al backend.
+
+**Síntomas:**
+
+- Login funciona pero falla en `/api/auth/me` con 401
+- El token Bearer está presente en el frontend pero no llega al backend
+
+**Solución:** Agregar reenvío de headers en el middleware:
+
+```typescript
+headers: {
+  "Content-Type": "application/json",
+  "Authorization": request.headers.get("Authorization") || "",
+  "Cookie": request.headers.get("Cookie") || "",
+}
+```
+
 ---
 
 ## Scripts de Utilidad
