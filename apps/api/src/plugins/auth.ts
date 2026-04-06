@@ -77,7 +77,8 @@ export async function authPlugin(fastify: FastifyInstance) {
           roleLevel: user.role.level,
           roleSlug: user.role.slug,
           permissions: user.role.permissions.map(
-            (rp) => `${rp.permission.module}:${rp.permission.action}`,
+            (rp: { permission: { module: string; action: string } }) =>
+              `${rp.permission.module}:${rp.permission.action}`,
           ),
         };
       } catch {

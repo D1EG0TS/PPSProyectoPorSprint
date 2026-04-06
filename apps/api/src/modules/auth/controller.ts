@@ -39,10 +39,12 @@ function setRefreshTokenCookie(
   reply: FastifyReply,
   token: string,
 ): FastifyReply {
+  const isProduction = process.env.NODE_ENV === "production";
+
   return (reply as any).setCookie(REFRESH_TOKEN_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    secure: isProduction,
+    sameSite: isProduction ? "strict" : "lax",
     path: "/",
     maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE,
   });
@@ -264,7 +266,8 @@ export async function loginHandler(request: LoginRequest, reply: FastifyReply) {
       roleLevel: user.role.level,
       roleSlug: user.role.slug,
       permissions: user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     }),
     generateRefreshToken({
@@ -274,7 +277,8 @@ export async function loginHandler(request: LoginRequest, reply: FastifyReply) {
       roleLevel: user.role.level,
       roleSlug: user.role.slug,
       permissions: user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     }),
   ]);
@@ -314,7 +318,8 @@ export async function loginHandler(request: LoginRequest, reply: FastifyReply) {
       user: {
         ...userWithoutPassword,
         permissions: user.role.permissions.map(
-          (rp) => `${rp.permission.module}:${rp.permission.action}`,
+          (rp: { permission: { module: string; action: string } }) =>
+            `${rp.permission.module}:${rp.permission.action}`,
         ),
       },
       tokens: {
@@ -398,7 +403,8 @@ export async function registerHandler(
       roleLevel: user.role.level,
       roleSlug: user.role.slug,
       permissions: user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     }),
     generateRefreshToken({
@@ -408,7 +414,8 @@ export async function registerHandler(
       roleLevel: user.role.level,
       roleSlug: user.role.slug,
       permissions: user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     }),
   ]);
@@ -432,7 +439,8 @@ export async function registerHandler(
       user: {
         ...userWithoutPassword,
         permissions: user.role.permissions.map(
-          (rp) => `${rp.permission.module}:${rp.permission.action}`,
+          (rp: { permission: { module: string; action: string } }) =>
+            `${rp.permission.module}:${rp.permission.action}`,
         ),
       },
       tokens: {
@@ -507,7 +515,8 @@ export async function refreshHandler(
       roleLevel: session.user.role.level,
       roleSlug: session.user.role.slug,
       permissions: session.user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     });
 
@@ -526,7 +535,8 @@ export async function refreshHandler(
       roleLevel: session.user.role.level,
       roleSlug: session.user.role.slug,
       permissions: session.user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     });
 
@@ -783,7 +793,8 @@ export async function meHandler(request: FastifyRequest, reply: FastifyReply) {
     data: {
       ...userWithoutPassword,
       permissions: user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     },
   });

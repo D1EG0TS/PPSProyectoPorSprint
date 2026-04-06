@@ -61,7 +61,10 @@ export async function listUsersHandler(
   ]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const usersWithoutPassword = users.map(({ password, ...user }) => user);
+  const usersWithoutPassword = users.map(
+    ({ password, ...user }: { password: string; [key: string]: unknown }) =>
+      user,
+  );
 
   return reply.send({
     success: true,
@@ -116,7 +119,8 @@ export async function getUserHandler(
     data: {
       ...userWithoutPassword,
       permissions: user.role.permissions.map(
-        (rp) => `${rp.permission.module}:${rp.permission.action}`,
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
       ),
     },
   });
