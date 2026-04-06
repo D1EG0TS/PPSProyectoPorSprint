@@ -261,26 +261,39 @@ a1b2c3d fix: correct prisma generate command in Dockerfile.api
 
 **Causa raíz:** Cross-Origin requests (localhost:3000 → localhost:3001) con cookies HttpOnly. Los navegadores modernos bloquean cookies de terceros por defecto.
 
-**Solución implementada:** Proxy de API en Next.js para eliminar CORS.
+**Solución implementada:** Middleware de Next.js para proxy de cookies con dominio correcto.
 
 ### Cambios Realizados
 
-1. **next.config.js** - Agregado rewrite para proxy `/api` → `http://localhost:3001`
-2. **api.ts** - Cambiado API_URL de `http://localhost:3001` a `/api`
-3. **login/page.tsx** - Corregido para no esperar `refreshToken` del body
+1. **middleware.ts** - Nuevo archivo: proxy explícito que reescribe cookies con el dominio correcto
+2. **next.config.js** - Removido rewrites (el middleware maneja el proxy)
+3. **api.ts** - API_URL configurado como `/api`
+4. **login/page.tsx** - Corregido para no esperar `refreshToken` del body
+
+### Cómo Funciona el Middleware
+
+El middleware intercepta todas las requests a `/api/*`:
+
+1. Reenvía la request al backend (localhost:3001)
+2. Captura los headers `Set-Cookie` de la respuesta
+3. Reescribe el dominio de la cookie de `localhost:3001` a `localhost:3000`
+4. Agrega `SameSite=Lax` para compatibilidad con desarrollo
+5. Retorna la respuesta al navegador con las cookies corregidas
 
 ### Archivos Modificados
 
-| Archivo                                  | Cambio                       |
-| ---------------------------------------- | ---------------------------- |
-| `apps/web/next.config.js`                | Agregado proxy rewrites      |
-| `apps/web/src/lib/api.ts`                | Cambiado API_URL a `/api`    |
-| `apps/web/src/app/(auth)/login/page.tsx` | Corregido login para cookies |
+| Archivo                                  | Cambio                          |
+| ---------------------------------------- | ------------------------------- |
+| `apps/web/src/middleware.ts`             | Nuevo: proxy de cookies         |
+| `apps/web/next.config.js`                | Removido rewrites               |
+| `apps/web/src/lib/api.ts`                | API_URL configurado como `/api` |
+| `apps/web/src/app/(auth)/login/page.tsx` | Corregido login para cookies    |
+| `apps/web/src/stores/auth.store.ts`      | Removidos logs de debug         |
 
 ### Commits
 
 ```
-c2c544e fix: add API proxy to eliminate CORS issues with cookies
+xxxxxxx fix: implement middleware for cookie domain rewriting
 ```
 
 ---
