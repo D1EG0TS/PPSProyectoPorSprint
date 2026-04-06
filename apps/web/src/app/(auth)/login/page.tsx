@@ -66,9 +66,9 @@ export default function LoginPage() {
             permissions: response.data.user.permissions || [],
           },
           response.data.tokens.accessToken,
-          response.data.tokens.refreshToken,
+          "", // refreshToken comes from cookie, not body
         );
-        window.location.href = "/dashboard";
+        router.push("/dashboard");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al iniciar sesión");

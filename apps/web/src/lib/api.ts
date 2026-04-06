@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_URL = "/api";
 
 interface RequestOptions extends RequestInit {
   token?: string;
@@ -18,6 +18,10 @@ class ApiClient {
   ): Promise<T> {
     const { token, credentials = "include", ...fetchOptions } = options;
 
+    // DEBUG: Log request details
+    console.log(`[API DEBUG] ${options.method || "GET"} ${endpoint}`);
+    console.log("[API DEBUG] Current cookies:", document.cookie);
+
     const headers: HeadersInit = {
       "Content-Type": "application/json",
       ...(options.headers || {}),
@@ -33,9 +37,20 @@ class ApiClient {
       credentials,
     });
 
+    // DEBUG: Log response details
+    console.log(`[API DEBUG] Response status: ${response.status}`);
+    console.log(
+      "[API DEBUG] Response Set-Cookie header:",
+      response.headers.get("set-cookie"),
+    );
+
     const data = await response.json();
 
+    // DEBUG: Log response data (redacted for security)
+    console.log("[API DEBUG] Response success:", data.success);
+
     if (!response.ok) {
+      console.log("[API DEBUG] Response error:", data.error);
       throw new Error(data.error?.message || "Request failed");
     }
 

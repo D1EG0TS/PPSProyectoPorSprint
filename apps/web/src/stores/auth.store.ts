@@ -65,16 +65,48 @@ export const useAuthStore = create<AuthState>()(
       checkAuth: async () => {
         const { accessToken, isAuthenticated } = get();
 
+        // DEBUG: Log cookie state
+        console.log("[AUTH DEBUG] checkAuth called");
+        console.log(
+          "[AUTH DEBUG] Stored accessToken:",
+          accessToken ? "exists" : "null",
+        );
+        console.log("[AUTH DEBUG] Stored isAuthenticated:", isAuthenticated);
+        console.log("[AUTH DEBUG] Document cookies:", document.cookie);
+
         if (!accessToken) {
+          console.log("[AUTH DEBUG] No accessToken, attempting refresh...");
+          try {
+            const refreshResponse = (await authApi.refresh()) as {
+              success: boolean;
+              data: { accessToken: string; user: User };
+            };
+            console.log("[AUTH DEBUG] Refresh response:", refreshResponse);
+
+            if (refreshResponse.success) {
+              set({
+                accessToken: refreshResponse.data.accessToken,
+                user: refreshResponse.data.user,
+                isAuthenticated: true,
+                isLoading: false,
+              });
+              console.log("[AUTH DEBUG] Refresh successful, authenticated");
+              return;
+            }
+          } catch (refreshError) {
+            console.log("[AUTH DEBUG] Refresh failed:", refreshError);
+          }
           set({ isAuthenticated: false, isLoading: false });
           return;
         }
 
         try {
+          console.log("[AUTH DEBUG] Attempting /auth/me with token...");
           const response = (await authApi.me(accessToken)) as {
             success: boolean;
             data: { user: User };
           };
+          console.log("[AUTH DEBUG] /auth/me response:", response);
 
           if (response.success) {
             set({
@@ -82,16 +114,25 @@ export const useAuthStore = create<AuthState>()(
               isAuthenticated: true,
               isLoading: false,
             });
+            console.log("[AUTH DEBUG] Token valid, authenticated");
           } else {
+            console.log(
+              "[AUTH DEBUG] /auth/me returned success=false, logging out",
+            );
             await get().logout();
           }
-        } catch {
+        } catch (meError) {
+          console.log("[AUTH DEBUG] /auth/me failed:", meError);
           if (isAuthenticated) {
+            console.log(
+              "[AUTH DEBUG] Was authenticated, attempting refresh...",
+            );
             try {
               const refreshResponse = (await authApi.refresh()) as {
                 success: boolean;
                 data: { accessToken: string; user: User };
               };
+              console.log("[AUTH DEBUG] Refresh response:", refreshResponse);
 
               if (refreshResponse.success) {
                 set({
@@ -100,10 +141,13 @@ export const useAuthStore = create<AuthState>()(
                   isAuthenticated: true,
                   isLoading: false,
                 });
+                console.log("[AUTH DEBUG] Refresh successful");
               } else {
+                console.log("[AUTH DEBUG] Refresh failed, logging out");
                 await get().logout();
               }
-            } catch {
+            } catch (refreshError) {
+              console.log("[AUTH DEBUG] Refresh error:", refreshError);
               await get().logout();
             }
           } else {

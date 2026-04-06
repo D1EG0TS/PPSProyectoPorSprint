@@ -245,3 +245,40 @@ a1b2c3d fix: correct prisma generate command in Dockerfile.api
 | Redis      | ✅ Running | localhost:6379        |
 | API        | ✅ Running | http://localhost:3001 |
 | Web        | ✅ Running | http://localhost:3000 |
+
+---
+
+## Fix - 06-Abril-2026 (Tarde)
+
+### Problema: Cookies no se guardan en el navegador
+
+**Síntomas:**
+
+- Login funciona (200 OK)
+- `Set-Cookie` header es null en el navegador
+- `document.cookie` vacío después de login
+- Sesión no persiste
+
+**Causa raíz:** Cross-Origin requests (localhost:3000 → localhost:3001) con cookies HttpOnly. Los navegadores modernos bloquean cookies de terceros por defecto.
+
+**Solución implementada:** Proxy de API en Next.js para eliminar CORS.
+
+### Cambios Realizados
+
+1. **next.config.js** - Agregado rewrite para proxy `/api` → `http://localhost:3001`
+2. **api.ts** - Cambiado API_URL de `http://localhost:3001` a `/api`
+3. **login/page.tsx** - Corregido para no esperar `refreshToken` del body
+
+### Archivos Modificados
+
+| Archivo                                  | Cambio                       |
+| ---------------------------------------- | ---------------------------- |
+| `apps/web/next.config.js`                | Agregado proxy rewrites      |
+| `apps/web/src/lib/api.ts`                | Cambiado API_URL a `/api`    |
+| `apps/web/src/app/(auth)/login/page.tsx` | Corregido login para cookies |
+
+### Commits
+
+```
+xxxxxxx fix: add API proxy to eliminate CORS issues with cookies
+```
