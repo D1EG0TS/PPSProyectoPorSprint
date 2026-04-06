@@ -486,4 +486,149 @@ docker compose up -d
 cd apps/web && pnpm dev
 # O con setsid para persistencia:
 setsid bash -c 'cd apps/web && pnpm dev' > /tmp/web.log 2>&1 &
+
+---
+
+## Feature - Verificación de Registro por Email
+
+### Fecha: 06-Abril-2026
+
+### Descripción
+
+Se implementó un sistema de verificación de registro que requiere un código de 6 dígitos enviado por email antes de crear una cuenta.
+
+### Restricción de Dominio
+
+Solo se permiten correos con el dominio `@exprooftecmx.com` para registrarse.
+
+### Flujo de Registro
+
+```
+
+┌─────────────────┐ ┌──────────────────────┐
+│ Step 1: Request│────▶│ POST /auth/register │
+│ (email, name) │ │ /request │
+└─────────────────┘ └──────────────────────┘
+│
+▼
+┌──────────────────┐
+│ Envía código │
+│ por email o │
+│ log (dev mode) │
+└──────────────────┘
+│
+▼
+┌─────────────────┐ ┌──────────────────────┐
+│ Step 2: Verify │◀────│ POST /auth/register │
+│ (code, pass) │ │ /verify │
+└─────────────────┘ └──────────────────────┘
+│
+▼
+┌──────────────────┐
+│ Crea usuario │
+│ y auto-login │
+└──────────────────┘
+
+````
+
+### Nuevos Endpoints
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| POST | `/auth/register/request` | Solicita código de verificación |
+| POST | `/auth/register/verify` | Verifica código y crea usuario |
+
+### Request/Response
+
+**1. POST /auth/register/request**
+```json
+// Request
+{ "email": "user@exprooftecmx.com", "firstName": "Juan", "lastName": "Pérez" }
+
+// Response (éxito)
+{ "success": true, "message": "Código de verificación enviado a tu correo" }
+
+// Response (modo dev)
+{ "success": true, "message": "Código de verificación (modo desarrollo)", "devCode": "482951" }
+````
+
+**2. POST /auth/register/verify**
+
+```json
+// Request
+{ "email": "user@exprooftecmx.com", "code": "482951", "password": "MiPassword123!" }
+
+// Response (éxito)
+{ "success": true, "data": { "user": {...}, "tokens": {...} } }
+
+// Response (código inválido)
+{ "success": false, "error": { "code": "INVALID_CODE", "message": "Código de verificación inválido", "attemptsRemaining": 2 } }
+```
+
+### Configuración
+
+- **Código:** 6 dígitos numéricos
+- **Expiración:** 15 minutos
+- **Intentos máximos:** 3
+- **Dominio permitido:** @exprooftecmx.com
+
+### Archivos Modificados
+
+| Archivo                                             | Cambio                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `prisma/schema.prisma`                              | Nuevo modelo `RegistrationCode`                            |
+| `packages/email/src/templates/registration-code.ts` | Template HTML del email                                    |
+| `packages/email/src/send.ts`                        | Nueva función `sendRegistrationCode`                       |
+| `packages/schemas/src/index.ts`                     | Schemas `registerRequestSchema`, `registerVerifySchema`    |
+| `apps/api/src/modules/auth/controller.ts`           | Handlers `registerRequestHandler`, `registerVerifyHandler` |
+| `apps/api/src/modules/auth/routes.ts`               | Rutas `/register/request`, `/register/verify`              |
+| `apps/web/src/lib/api.ts`                           | Métodos `registerRequest`, `registerVerify`                |
+| `apps/web/src/app/(auth)/register/page.tsx`         | UI de 2 pasos con animación                                |
+
+### Commits
+
+```
+ce40c23 feat: add email verification for registration with 6-digit code
+```
+
+### Probar el Flujo
+
+```bash
+# 1. Solicitar código
+curl -X POST http://localhost:3001/auth/register/request \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@exprooftecmx.com","firstName":"Test","lastName":"User"}'
+
+# En desarrollo, el código se muestra en la respuesta (devCode)
+# y en los logs del servidor.
+
+# 2. Verificar y crear usuario
+curl -X POST http://localhost:3001/auth/register/verify \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@exprooftecmx.com","code":"123456","password":"TestPass123!"}'
+```
+
+### Base de Datos
+
+```sql
+-- Tabla RegistrationCode
+CREATE TABLE "RegistrationCode" (
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "email" TEXT NOT NULL,
+  "code" TEXT NOT NULL,          -- Hasheado con bcrypt
+  "attempts" INT DEFAULT 0,
+  "maxAttempts" INT DEFAULT 3,
+  "expiresAt" TIMESTAMPTZ NOT NULL,
+  "verifiedAt" TIMESTAMPTZ,
+  "createdAt" TIMESTAMPTZ DEFAULT NOW(),
+  "firstName" TEXT,
+  "lastName" TEXT
+);
+
+CREATE INDEX ON "RegistrationCode" ("email");
+CREATE INDEX ON "RegistrationCode" ("expiresAt");
+```
+
+```
+
 ```
