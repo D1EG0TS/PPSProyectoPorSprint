@@ -18,14 +18,20 @@ export async function middleware(request: NextRequest) {
     }
   });
 
+  let body: string | undefined;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    try {
+      body = await request.text();
+    } catch {
+      body = undefined;
+    }
+  }
+
   try {
     const apiResponse = await fetch(apiUrl, {
       method: request.method,
       headers,
-      body:
-        request.method !== "GET" && request.method !== "HEAD"
-          ? request.body
-          : undefined,
+      body,
       credentials: "include",
     });
 
@@ -35,9 +41,15 @@ export async function middleware(request: NextRequest) {
     };
 
     const setCookieHeaders = apiResponse.headers.getSetCookie();
-    const frontendHost = request.headers.get("host") || "localhost:3000";
 
-    const newResponse = NextResponse.json(await apiResponse.json(), {
+    let responseData;
+    try {
+      responseData = await apiResponse.json();
+    } catch {
+      responseData = { message: "Invalid response from API" };
+    }
+
+    const newResponse = NextResponse.json(responseData, {
       status: apiResponse.status,
       headers: responseHeaders,
     });
