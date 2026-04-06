@@ -293,8 +293,19 @@ El middleware intercepta todas las requests a `/api/*`:
 ### Commits
 
 ```
+6ad7c29 fix: correct request body handling in middleware
 ec89439 fix: implement middleware for secure cookie domain rewriting
 ```
+
+---
+
+## Fix - 06-Abril-2026 (Noche)
+
+### Problema: Error 415 Unsupported Media Type
+
+**Causa raíz:** El middleware pasaba `request.body` (ReadableStream) directamente a `fetch`, lo cual causaba que el body se malformara.
+
+**Solución:** Leer el body como texto con `await request.text()` antes de enviarlo al backend.
 
 ---
 
