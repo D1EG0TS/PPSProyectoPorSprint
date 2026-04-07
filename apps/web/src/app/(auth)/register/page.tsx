@@ -40,7 +40,6 @@ export default function RegisterPage() {
   const [requestData, setRequestData] = useState<RequestFormData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [devCode, setDevCode] = useState<string | null>(null);
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
 
@@ -60,17 +59,11 @@ export default function RegisterPage() {
       const response = (await authApi.registerRequest(data)) as {
         success: boolean;
         message?: string;
-        devCode?: string;
       };
 
       if (response.success) {
         setRequestData(data);
-        setDevCode(response.devCode || null);
         setStep("verify");
-
-        if (response.devCode) {
-          console.log(`[DEV] Código de verificación: ${response.devCode}`);
-        }
       }
     } catch (err) {
       const errorMessage =
@@ -153,7 +146,6 @@ export default function RegisterPage() {
   const handleBack = () => {
     setStep("request");
     setRequestData(null);
-    setDevCode(null);
     setError(null);
   };
 
@@ -270,20 +262,6 @@ export default function RegisterPage() {
               onSubmit={verifyForm.handleSubmit(handleVerifySubmit)}
               className="space-y-5"
             >
-              {devCode && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <Alert variant="info">
-                    <AlertDescription>
-                      <strong>[DEV]</strong> Tu código es:{" "}
-                      <span className="font-mono text-lg">{devCode}</span>
-                    </AlertDescription>
-                  </Alert>
-                </motion.div>
-              )}
-
               {error && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}

@@ -521,15 +521,6 @@ export async function registerRequestHandler(
   );
 
   if (!emailResult.success) {
-    if (process.env.NODE_ENV === "development") {
-      console.log(`[DEV] Registration code for ${email}: ${code}`);
-      return reply.send({
-        success: true,
-        message: "Código de verificación (modo desarrollo)",
-        devCode: code,
-      });
-    }
-
     return reply.status(500).send({
       success: false,
       error: {
