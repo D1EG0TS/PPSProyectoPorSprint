@@ -5,7 +5,7 @@ import { passwordResetTemplate } from "./templates/password-reset";
 import { welcomeTemplate } from "./templates/welcome";
 import { registrationCodeTemplate } from "./templates/registration-code";
 
-const resend = new Resend(config.resend.apiKey);
+const resend = config.resend.apiKey ? new Resend(config.resend.apiKey) : null;
 
 export interface SendEmailOptions {
   to: string;
@@ -18,6 +18,11 @@ export async function sendEmail({
   subject,
   html,
 }: SendEmailOptions): Promise<{ success: boolean; error?: string }> {
+  if (!resend) {
+    console.log(`[EMAIL MOCK] To: ${to} | Subject: ${subject}`);
+    return { success: true };
+  }
+
   try {
     const { data, error } = await resend.emails.send({
       from: config.email.from,
