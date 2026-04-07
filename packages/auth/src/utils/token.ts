@@ -12,6 +12,7 @@ const JWT_SECRET = new TextEncoder().encode(
 
 const ACCESS_TOKEN_EXPIRES = process.env.JWT_ACCESS_EXPIRES || "15m";
 const REFRESH_TOKEN_EXPIRES = process.env.JWT_REFRESH_EXPIRES || "7d";
+export const TEMP_TOKEN_EXPIRES = "5m";
 
 export interface TokenPayload {
   sub: string;
@@ -20,7 +21,7 @@ export interface TokenPayload {
   roleLevel: number;
   roleSlug: string;
   permissions: string[];
-  type: "access" | "refresh";
+  type: "access" | "refresh" | "temp";
 }
 
 export type UserTokenPayload = Omit<TokenPayload, "type">;
@@ -87,4 +88,18 @@ export function getAccessTokenExpiry(): number {
     default:
       return 15 * 60;
   }
+}
+
+export async function generateTempToken(
+  payload: Omit<TokenPayload, "type">,
+): Promise<string> {
+  return new jose.SignJWT({ ...payload, type: "temp" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(TEMP_TOKEN_EXPIRES)
+    .sign(JWT_SECRET);
+}
+
+export function getTempTokenExpiry(): number {
+  return 5 * 60;
 }

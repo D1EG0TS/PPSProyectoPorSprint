@@ -32,6 +32,11 @@ import {
   Moon,
   Sun,
   HelpCircle,
+  Plus,
+  Pencil,
+  Ban,
+  Check,
+  Loader2,
 } from "lucide-react";
 
 export const icons = {
@@ -67,6 +72,11 @@ export const icons = {
   moon: Moon,
   sun: Sun,
   help: HelpCircle,
+  plus: Plus,
+  pencil: Pencil,
+  ban: Ban,
+  check: Check,
+  loader: Loader2,
 };
 
 export type IconName = keyof typeof icons;

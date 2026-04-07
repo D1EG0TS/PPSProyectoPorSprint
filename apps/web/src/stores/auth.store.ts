@@ -13,7 +13,13 @@ interface User {
     slug: string;
     level: number;
   };
+  roleLevel: number;
   permissions: string[];
+}
+
+interface Login2FAState {
+  tempToken: string | null;
+  expiresIn: number | null;
 }
 
 interface AuthState {
@@ -22,7 +28,10 @@ interface AuthState {
   refreshToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  login2FA: Login2FAState | null;
   login: (user: User, accessToken: string, refreshToken: string) => void;
+  setLogin2FA: (state: Login2FAState) => void;
+  clearLogin2FA: () => void;
   logout: () => void;
   setLoading: (loading: boolean) => void;
   updateUser: (user: User) => void;
@@ -37,14 +46,25 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       isAuthenticated: false,
       isLoading: true,
+      login2FA: null,
       login: (user, accessToken, refreshToken) =>
         set({
-          user,
+          user: {
+            ...user,
+            roleLevel: user.role.level,
+          },
           accessToken,
           refreshToken,
           isAuthenticated: true,
           isLoading: false,
+          login2FA: null,
         }),
+      setLogin2FA: (state) =>
+        set({
+          login2FA: state,
+          isLoading: false,
+        }),
+      clearLogin2FA: () => set({ login2FA: null }),
       logout: async () => {
         const { accessToken } = get();
         try {
@@ -58,12 +78,13 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: null,
           isAuthenticated: false,
           isLoading: false,
+          login2FA: null,
         });
       },
       setLoading: (isLoading) => set({ isLoading }),
       updateUser: (user) => set({ user }),
       checkAuth: async () => {
-        const { accessToken, isAuthenticated } = get();
+        const { accessToken } = get();
 
         if (!accessToken) {
           try {
@@ -90,12 +111,12 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = (await authApi.me(accessToken)) as {
             success: boolean;
-            data: { user: User };
+            data: User;
           };
 
           if (response.success) {
             set({
-              user: response.data.user,
+              user: response.data,
               isAuthenticated: true,
               isLoading: false,
             });
@@ -103,28 +124,24 @@ export const useAuthStore = create<AuthState>()(
             await get().logout();
           }
         } catch {
-          if (isAuthenticated) {
-            try {
-              const refreshResponse = (await authApi.refresh()) as {
-                success: boolean;
-                data: { accessToken: string; user: User };
-              };
+          try {
+            const refreshResponse = (await authApi.refresh()) as {
+              success: boolean;
+              data: { accessToken: string; user: User };
+            };
 
-              if (refreshResponse.success) {
-                set({
-                  accessToken: refreshResponse.data.accessToken,
-                  user: refreshResponse.data.user,
-                  isAuthenticated: true,
-                  isLoading: false,
-                });
-              } else {
-                await get().logout();
-              }
-            } catch {
+            if (refreshResponse.success) {
+              set({
+                accessToken: refreshResponse.data.accessToken,
+                user: refreshResponse.data.user,
+                isAuthenticated: true,
+                isLoading: false,
+              });
+            } else {
               await get().logout();
             }
-          } else {
-            set({ isAuthenticated: false, isLoading: false });
+          } catch {
+            await get().logout();
           }
         }
       },

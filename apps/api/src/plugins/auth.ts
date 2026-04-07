@@ -215,3 +215,39 @@ export function requireMinLevel(minLevel: number) {
     }
   };
 }
+
+export function requireRoleAccess() {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "No autenticado",
+        },
+      });
+    }
+  };
+}
+
+export function canManageUser(
+  currentUserLevel: number,
+  targetUserLevel: number,
+): boolean {
+  if (currentUserLevel === 1) return true;
+  if (currentUserLevel === 2 && targetUserLevel >= 2) return true;
+  return false;
+}
+
+export function canManageRole(
+  currentUserLevel: number,
+  targetRoleLevel: number,
+): boolean {
+  if (currentUserLevel === 1) return true;
+  return false;
+}
+
+export function getMaxAccessibleLevel(currentUserLevel: number): number {
+  if (currentUserLevel === 1) return 1;
+  return currentUserLevel;
+}

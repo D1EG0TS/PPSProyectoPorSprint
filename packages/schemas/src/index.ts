@@ -15,9 +15,14 @@ export const registerSchema = z.object({
   email: z.string().email("Email inválido"),
   password: z
     .string()
-    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .min(12, "La contraseña debe tener al menos 12 caracteres")
     .regex(/[A-Z]/, "Debe contener al menos 1 mayúscula")
-    .regex(/[0-9]/, "Debe contener al menos 1 número"),
+    .regex(/[a-z]/, "Debe contener al menos 1 minúscula")
+    .regex(/[0-9]/, "Debe contener al menos 1 número")
+    .regex(
+      /[!@#$%^&*(),.?":{}|<>]/,
+      "Debe contener al menos 1 carácter especial",
+    ),
   firstName: z.string().min(1, "Nombre requerido").max(100),
   lastName: z.string().min(1, "Apellido requerido").max(100),
   roleId: z.string().uuid("ID de rol inválido").optional(),
@@ -39,9 +44,14 @@ export const registerVerifySchema = z.object({
   code: z.string().length(6, "El código debe tener 6 dígitos"),
   password: z
     .string()
-    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .min(12, "La contraseña debe tener al menos 12 caracteres")
     .regex(/[A-Z]/, "Debe contener al menos 1 mayúscula")
-    .regex(/[0-9]/, "Debe contener al menos 1 número"),
+    .regex(/[a-z]/, "Debe contener al menos 1 minúscula")
+    .regex(/[0-9]/, "Debe contener al menos 1 número")
+    .regex(
+      /[!@#$%^&*(),.?":{}|<>]/,
+      "Debe contener al menos 1 carácter especial",
+    ),
 });
 
 export const refreshTokenSchema = z.object({
@@ -60,9 +70,14 @@ export const confirmPasswordResetSchema = z.object({
   token: z.string().min(1, "Token requerido"),
   password: z
     .string()
-    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .min(12, "La contraseña debe tener al menos 12 caracteres")
     .regex(/[A-Z]/, "Debe contener al menos 1 mayúscula")
-    .regex(/[0-9]/, "Debe contener al menos 1 número"),
+    .regex(/[a-z]/, "Debe contener al menos 1 minúscula")
+    .regex(/[0-9]/, "Debe contener al menos 1 número")
+    .regex(
+      /[!@#$%^&*(),.?":{}|<>]/,
+      "Debe contener al menos 1 carácter especial",
+    ),
 });
 
 // ============================================================================
@@ -92,6 +107,11 @@ export const disable2FASchema = z.object({
   code: z.string().length(6, "El código debe tener 6 dígitos"),
 });
 
+export const login2FAVerifySchema = z.object({
+  tempToken: z.string().min(1, "Token temporal requerido"),
+  code: z.string().length(6, "El código debe tener 6 dígitos"),
+});
+
 // ============================================================================
 // STRONG PASSWORD SCHEMA
 // ============================================================================
@@ -115,9 +135,14 @@ export const createUserSchema = z.object({
   email: z.string().email("Email inválido"),
   password: z
     .string()
-    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .min(12, "La contraseña debe tener al menos 12 caracteres")
     .regex(/[A-Z]/, "Debe contener al menos 1 mayúscula")
-    .regex(/[0-9]/, "Debe contener al menos 1 número"),
+    .regex(/[a-z]/, "Debe contener al menos 1 minúscula")
+    .regex(/[0-9]/, "Debe contener al menos 1 número")
+    .regex(
+      /[!@#$%^&*(),.?":{}|<>]/,
+      "Debe contener al menos 1 carácter especial",
+    ),
   firstName: z.string().min(1, "Nombre requerido").max(100),
   lastName: z.string().min(1, "Apellido requerido").max(100),
   roleId: z.string().uuid("ID de rol inválido"),
@@ -179,6 +204,65 @@ export const queryAuditSchema = z.object({
 });
 
 // ============================================================================
+// ROLES & PERMISSIONS SCHEMAS
+// ============================================================================
+
+export const createRoleSchema = z.object({
+  name: z.string().min(1, "Nombre requerido").max(100),
+  slug: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-z_]+$/, "Solo minúsculas y guiones bajos"),
+  level: z.number().int().min(1).max(6),
+  description: z.string().max(500).optional(),
+  hasAccount: z.boolean().default(true),
+  permissionIds: z.array(z.string().uuid()).optional(),
+});
+
+export const updateRoleSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  description: z.string().max(500).optional(),
+  isActive: z.boolean().optional(),
+  permissionIds: z.array(z.string().uuid()).optional(),
+});
+
+export const queryRoleSchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  includePermissions: z.coerce.boolean().optional(),
+});
+
+// ============================================================================
+// PERMISSIONS SCHEMAS
+// ============================================================================
+
+export const queryPermissionSchema = z.object({
+  includeModule: z.coerce.boolean().optional(),
+});
+
+// ============================================================================
+// USERS ADMIN SCHEMAS
+// ============================================================================
+
+export const resetPasswordSchema = z.object({
+  userId: z.string().uuid("ID de usuario inválido"),
+});
+
+export const toggleUserStatusSchema = z.object({
+  userId: z.string().uuid("ID de usuario inválido"),
+});
+
+export const assignRoleSchema = z.object({
+  userId: z.string().uuid("ID de usuario inválido"),
+  roleId: z.string().uuid("ID de rol inválido"),
+});
+
+export const queryAvailableRolesSchema = z.object({
+  excludeLevelLowerThan: z.coerce.number().int().min(1).max(6).optional(),
+});
+
+// ============================================================================
 // TYPE EXPORTS
 // ============================================================================
 
@@ -197,3 +281,10 @@ export type RequestPasswordResetInput = z.infer<
 export type ConfirmPasswordResetInput = z.infer<
   typeof confirmPasswordResetSchema
 >;
+export type Login2FAVerifyInput = z.infer<typeof login2FAVerifySchema>;
+export type CreateRoleInput = z.infer<typeof createRoleSchema>;
+export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
+export type QueryRoleInput = z.infer<typeof queryRoleSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ToggleUserStatusInput = z.infer<typeof toggleUserStatusSchema>;
+export type AssignRoleInput = z.infer<typeof assignRoleSchema>;

@@ -5,6 +5,8 @@ import {
   createUserHandler,
   updateUserHandler,
   deleteUserHandler,
+  getAvailableRolesHandler,
+  toggleUserStatusHandler,
 } from "./controller";
 import {
   createUserSchema,
@@ -22,6 +24,14 @@ export async function userRoutes(fastify: FastifyInstance) {
       schema: { querystring: queryUserSchema },
     },
     listUsersHandler,
+  );
+
+  fastify.get(
+    "/roles",
+    {
+      preHandler: [requirePermission("users:read")],
+    },
+    getAvailableRolesHandler,
   );
 
   fastify.get(
@@ -49,6 +59,15 @@ export async function userRoutes(fastify: FastifyInstance) {
       schema: { params: idParamSchema, body: updateUserSchema },
     },
     updateUserHandler,
+  );
+
+  fastify.post(
+    "/:id/toggle-status",
+    {
+      preHandler: [requirePermission("users:update")],
+      schema: { params: idParamSchema },
+    },
+    toggleUserStatusHandler,
   );
 
   fastify.delete(

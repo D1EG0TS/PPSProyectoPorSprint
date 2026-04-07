@@ -1,6 +1,7 @@
 import { FastifyInstance } from "fastify";
 import {
   loginHandler,
+  login2FAVerifyHandler,
   registerHandler,
   registerRequestHandler,
   registerVerifyHandler,
@@ -23,6 +24,7 @@ import {
 } from "./verification";
 import {
   loginSchema,
+  login2FAVerifySchema,
   registerSchema,
   registerRequestSchema,
   registerVerifySchema,
@@ -36,9 +38,25 @@ import {
   verify2FASchema,
   disable2FASchema,
 } from "@exproof/schemas";
+import { AUTH_RATE_LIMITS } from "../../plugins/rate-limit";
 
 export async function authRoutes(fastify: FastifyInstance) {
-  fastify.post("/login", { schema: { body: loginSchema } }, loginHandler);
+  fastify.post(
+    "/login",
+    {
+      schema: { body: loginSchema },
+      config: { rateLimit: AUTH_RATE_LIMITS.login },
+    },
+    loginHandler,
+  );
+  fastify.post(
+    "/login/2fa-verify",
+    {
+      schema: { body: login2FAVerifySchema },
+      config: { rateLimit: AUTH_RATE_LIMITS.login },
+    },
+    login2FAVerifyHandler,
+  );
   fastify.post(
     "/register",
     { schema: { body: registerSchema } },
@@ -46,23 +64,35 @@ export async function authRoutes(fastify: FastifyInstance) {
   );
   fastify.post(
     "/register/request",
-    { schema: { body: registerRequestSchema } },
+    {
+      schema: { body: registerRequestSchema },
+      config: { rateLimit: AUTH_RATE_LIMITS.registerRequest },
+    },
     registerRequestHandler,
   );
   fastify.post(
     "/register/verify",
-    { schema: { body: registerVerifySchema } },
+    {
+      schema: { body: registerVerifySchema },
+      config: { rateLimit: AUTH_RATE_LIMITS.registerVerify },
+    },
     registerVerifyHandler,
   );
   fastify.post("/refresh", refreshHandler);
   fastify.post(
     "/password-reset/request",
-    { schema: { body: requestPasswordResetSchema } },
+    {
+      schema: { body: requestPasswordResetSchema },
+      config: { rateLimit: AUTH_RATE_LIMITS.passwordReset },
+    },
     requestPasswordResetHandler,
   );
   fastify.post(
     "/password-reset/confirm",
-    { schema: { body: confirmPasswordResetSchema } },
+    {
+      schema: { body: confirmPasswordResetSchema },
+      config: { rateLimit: AUTH_RATE_LIMITS.passwordReset },
+    },
     confirmPasswordResetHandler,
   );
 

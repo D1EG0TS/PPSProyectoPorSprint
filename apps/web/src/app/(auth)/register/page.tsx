@@ -69,7 +69,7 @@ export default function RegisterPage() {
       const errorMessage =
         err instanceof Error ? err.message : "Error al enviar solicitud";
       if (err instanceof Error && err.message.includes("INVALID_DOMAIN")) {
-        setError("Solo se permiten correos con dominio @exprooftecmx.com");
+        setError("Solo se permite el registro con correo empresarial");
       } else {
         setError(errorMessage);
       }
@@ -219,7 +219,7 @@ export default function RegisterPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="correo@exprooftecmx.com"
+                  placeholder="correo@tuempresa.com"
                   {...requestForm.register("email")}
                   disabled={isLoading}
                   className="h-11"
@@ -230,7 +230,7 @@ export default function RegisterPage() {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Solo se permiten correos con dominio @exprooftecmx.com
+                  Solo se permite el registro con correo empresarial
                 </p>
               </div>
 

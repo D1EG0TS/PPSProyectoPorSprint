@@ -1,7 +1,6 @@
 import Fastify, { FastifyError, FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
-import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import {
@@ -15,7 +14,10 @@ import { authRoutes } from "./modules/auth/routes";
 import { userRoutes } from "./modules/users/routes";
 import { healthRoutes } from "./modules/health/routes";
 import { auditRoutes } from "./modules/audit/routes";
+import { roleRoutes } from "./modules/roles/routes";
+import { permissionRoutes } from "./modules/permissions/routes";
 import { authPlugin } from "./plugins/auth";
+import { registerRateLimitPlugin } from "./plugins/rate-limit";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -72,10 +74,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     parseOptions: {},
   });
 
-  await appWithProvider.register(rateLimit, {
-    max: 100,
-    timeWindow: "1 minute",
-  });
+  await registerRateLimitPlugin(appWithProvider);
 
   await appWithProvider.register(swagger, {
     transform: jsonSchemaTransform,
@@ -104,6 +103,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await appWithProvider.register(authRoutes, { prefix: "/auth" });
   await appWithProvider.register(userRoutes, { prefix: "/users" });
   await appWithProvider.register(auditRoutes, { prefix: "/audit" });
+  await appWithProvider.register(roleRoutes, { prefix: "/roles" });
+  await appWithProvider.register(permissionRoutes, { prefix: "/permissions" });
 
   appWithProvider.setErrorHandler((error: FastifyError, request, reply) => {
     appWithProvider.log.error(error);

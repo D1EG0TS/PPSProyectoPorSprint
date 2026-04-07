@@ -72,6 +72,8 @@ export const api = new ApiClient(API_URL);
 export const authApi = {
   login: (email: string, password: string) =>
     api.post("/auth/login", { email, password }),
+  login2FA: (tempToken: string, code: string) =>
+    api.post("/auth/login/2fa-verify", { tempToken, code }),
   register: (data: {
     email: string;
     password: string;
@@ -118,6 +120,25 @@ export const usersApi = {
   update: (id: string, data: unknown, token: string) =>
     api.put(`/users/${id}`, data, token),
   delete: (id: string, token: string) => api.delete(`/users/${id}`, token),
+  getAvailableRoles: (token: string) => api.get("/users/roles", token),
+  toggleStatus: (id: string, token: string) =>
+    api.post(`/users/${id}/toggle-status`, {}, token),
+};
+
+export const rolesApi = {
+  list: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/roles${query}`, token);
+  },
+  get: (id: string, token: string) => api.get(`/roles/${id}`, token),
+  update: (id: string, data: unknown, token: string) =>
+    api.put(`/roles/${id}`, data, token),
+};
+
+export const permissionsApi = {
+  list: (token?: string) => api.get("/permissions", token),
+  listByModule: (token?: string) =>
+    api.get("/permissions?includeModule=true", token),
 };
 
 export const auditApi = {

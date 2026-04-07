@@ -8,19 +8,22 @@ import type {
   LogoutInput,
   RequestPasswordResetInput,
   ConfirmPasswordResetInput,
+  Login2FAVerifyInput,
 } from "@exproof/schemas";
 import prisma from "@exproof/db";
 import {
   generateAccessToken,
   generateRefreshToken,
+  generateTempToken,
   verifyToken,
   getAccessTokenExpiry,
+  getTempTokenExpiry,
   REFRESH_TOKEN_COOKIE_NAME,
   buildUserTokenPayload,
   hashPassword,
   bcrypt,
 } from "@exproof/auth";
-import { comparePassword } from "@exproof/auth";
+import { comparePassword, validateTwoFactorCode } from "@exproof/auth";
 import { randomBytes } from "crypto";
 import { sendRegistrationCode } from "@exproof/email";
 
@@ -35,6 +38,9 @@ type RequestPasswordResetRequest = FastifyRequest<{
 }>;
 type ConfirmPasswordResetRequest = FastifyRequest<{
   Body: ConfirmPasswordResetInput;
+}>;
+type Login2FAVerifyRequest = FastifyRequest<{
+  Body: Login2FAVerifyInput;
 }>;
 
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -265,29 +271,32 @@ export async function loginHandler(request: LoginRequest, reply: FastifyReply) {
 
   await clearFailedLogin(email);
 
+  if (user.twoFactorEnabled && user.twoFactorSecret) {
+    const tempPayload = buildUserTokenPayload(user);
+    const tempToken = await generateTempToken(tempPayload);
+
+    await createAuditLog(
+      user.id,
+      "LOGIN_2FA_REQUIRED",
+      "User",
+      user.id,
+      ip,
+      userAgent,
+    );
+
+    return reply.send({
+      success: true,
+      requires2FA: true,
+      tempToken,
+      expiresIn: getTempTokenExpiry(),
+      message: "Código de verificación de dos factores requerido",
+    });
+  }
+
+  const tokenPayload = buildUserTokenPayload(user);
   const [accessToken, refreshToken] = await Promise.all([
-    generateAccessToken({
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-      roleLevel: user.role.level,
-      roleSlug: user.role.slug,
-      permissions: user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    }),
-    generateRefreshToken({
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-      roleLevel: user.role.level,
-      roleSlug: user.role.slug,
-      permissions: user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    }),
+    generateAccessToken(tokenPayload),
+    generateRefreshToken(tokenPayload),
   ]);
 
   await prisma.session.create({
@@ -335,6 +344,112 @@ export async function loginHandler(request: LoginRequest, reply: FastifyReply) {
       },
     },
   });
+}
+
+export async function login2FAVerifyHandler(
+  request: Login2FAVerifyRequest,
+  reply: FastifyReply,
+) {
+  const { tempToken, code } = request.body;
+  const ip = request.ip;
+  const userAgent = request.headers["user-agent"] || null;
+
+  try {
+    const payload = await verifyToken(tempToken);
+
+    if (payload.type !== "temp") {
+      throw new Error("Token inválido");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: {
+        role: {
+          include: { permissions: { include: { permission: true } } },
+        },
+      },
+    });
+
+    if (!user || !user.twoFactorSecret) {
+      throw new Error("2FA no configurado");
+    }
+
+    const isValid = await validateTwoFactorCode(user.twoFactorSecret, code);
+    if (!isValid) {
+      await createAuditLog(
+        user.id,
+        "LOGIN_2FA_FAILED",
+        "User",
+        user.id,
+        ip,
+        userAgent,
+      );
+      return reply.status(401).send({
+        success: false,
+        error: {
+          code: "INVALID_CODE",
+          message: "Código de verificación inválido",
+        },
+      });
+    }
+
+    const tokenPayload = buildUserTokenPayload(user);
+    const [accessToken, refreshToken] = await Promise.all([
+      generateAccessToken(tokenPayload),
+      generateRefreshToken(tokenPayload),
+    ]);
+
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        userAgent,
+        ip,
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_COOKIE_MAX_AGE * 1000),
+      },
+    });
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    await createAuditLog(
+      user.id,
+      "LOGIN_SUCCESS",
+      "User",
+      user.id,
+      ip,
+      userAgent,
+    );
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: _, ...userWithoutPassword } = user;
+
+    setRefreshTokenCookie(reply, refreshToken);
+
+    return reply.send({
+      success: true,
+      data: {
+        user: {
+          ...userWithoutPassword,
+          permissions: user.role.permissions.map(
+            (rp: { permission: { module: string; action: string } }) =>
+              `${rp.permission.module}:${rp.permission.action}`,
+          ),
+        },
+        tokens: { accessToken, expiresIn: getAccessTokenExpiry() },
+      },
+    });
+  } catch {
+    return reply.status(401).send({
+      success: false,
+      error: {
+        code: "INVALID_TOKEN",
+        message: "Token temporal inválido o expirado",
+      },
+    });
+  }
 }
 
 export async function registerHandler(
@@ -402,29 +517,10 @@ export async function registerHandler(
     },
   });
 
+  const tokenPayload = buildUserTokenPayload(user);
   const [accessToken, refreshToken] = await Promise.all([
-    generateAccessToken({
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-      roleLevel: user.role.level,
-      roleSlug: user.role.slug,
-      permissions: user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    }),
-    generateRefreshToken({
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-      roleLevel: user.role.level,
-      roleSlug: user.role.slug,
-      permissions: user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    }),
+    generateAccessToken(tokenPayload),
+    generateRefreshToken(tokenPayload),
   ]);
 
   await prisma.session.create({
@@ -530,10 +626,24 @@ export async function registerRequestHandler(
     });
   }
 
-  return reply.send({
+  const isDevOrStaging =
+    process.env.NODE_ENV === "development" ||
+    process.env.NODE_ENV === "staging";
+
+  if (isDevOrStaging) {
+    reply.header("X-Dev-Code", code);
+  }
+
+  const response: Record<string, unknown> = {
     success: true,
     message: "Código de verificación enviado a tu correo",
-  });
+  };
+
+  if (isDevOrStaging) {
+    response.devCode = code;
+  }
+
+  return reply.send(response);
 }
 
 export async function registerVerifyHandler(
@@ -733,17 +843,11 @@ export async function refreshHandler(
       data: { revokedAt: new Date() },
     });
 
-    const newRefreshToken = await generateRefreshToken({
-      sub: session.user.id,
-      email: session.user.email,
-      roleId: session.user.roleId,
-      roleLevel: session.user.role.level,
-      roleSlug: session.user.role.slug,
-      permissions: session.user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    });
+    const tokenPayload = buildUserTokenPayload(session.user);
+    const [accessToken, newRefreshToken] = await Promise.all([
+      generateAccessToken(tokenPayload),
+      generateRefreshToken(tokenPayload),
+    ]);
 
     await prisma.session.create({
       data: {
@@ -753,18 +857,6 @@ export async function refreshHandler(
       },
     });
 
-    const accessToken = await generateAccessToken({
-      sub: session.user.id,
-      email: session.user.email,
-      roleId: session.user.roleId,
-      roleLevel: session.user.role.level,
-      roleSlug: session.user.role.slug,
-      permissions: session.user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
-      ),
-    });
-
     setRefreshTokenCookie(reply, newRefreshToken);
 
     return reply.send({
@@ -772,6 +864,22 @@ export async function refreshHandler(
       data: {
         accessToken,
         expiresIn: getAccessTokenExpiry(),
+        user: {
+          id: session.user.id,
+          email: session.user.email,
+          firstName: session.user.firstName,
+          lastName: session.user.lastName,
+          role: {
+            id: session.user.role.id,
+            name: session.user.role.name,
+            slug: session.user.role.slug,
+            level: session.user.role.level,
+          },
+          permissions: session.user.role.permissions.map(
+            (rp: { permission: { module: string; action: string } }) =>
+              `${rp.permission.module}:${rp.permission.action}`,
+          ),
+        },
       },
     });
   } catch {

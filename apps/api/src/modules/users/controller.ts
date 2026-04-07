@@ -2,11 +2,8 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import prisma from "@exproof/db";
 import { hashPassword } from "@exproof/auth";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type RequestHandler = FastifyRequest<any>;
-
 export async function listUsersHandler(
-  request: RequestHandler,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
   const query = request.query as {
@@ -29,6 +26,14 @@ export async function listUsersHandler(
     sortOrder = "desc",
   } = query;
 
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
   const where: Record<string, unknown> = {};
 
   if (search) {
@@ -47,6 +52,10 @@ export async function listUsersHandler(
     where.isActive = isActive;
   }
 
+  if (currentUser.roleLevel > 1) {
+    where.role = { level: { gte: currentUser.roleLevel } };
+  }
+
   const [total, users] = await Promise.all([
     prisma.user.count({ where }),
     prisma.user.findMany({
@@ -60,11 +69,7 @@ export async function listUsersHandler(
     }),
   ]);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const usersWithoutPassword = users.map(
-    ({ password, ...user }: { password: string; [key: string]: unknown }) =>
-      user,
-  );
+  const usersWithoutPassword = users.map(({ password, ...user }) => user);
 
   return reply.send({
     success: true,
@@ -83,12 +88,20 @@ export async function listUsersHandler(
 }
 
 export async function getUserHandler(
-  request: RequestHandler,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
 
-  const user = await prisma.user.findUnique({
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  const targetUser = await prisma.user.findUnique({
     where: { id },
     include: {
       role: {
@@ -101,7 +114,7 @@ export async function getUserHandler(
     },
   });
 
-  if (!user) {
+  if (!targetUser) {
     return reply.status(404).send({
       success: false,
       error: {
@@ -111,23 +124,34 @@ export async function getUserHandler(
     });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { password: _, ...userWithoutPassword } = user;
+  if (
+    currentUser.roleLevel > 1 &&
+    targetUser.role.level < currentUser.roleLevel
+  ) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes ver usuarios de nivel superior",
+      },
+    });
+  }
+
+  const { password, ...userWithoutPassword } = targetUser;
 
   return reply.send({
     success: true,
     data: {
       ...userWithoutPassword,
-      permissions: user.role.permissions.map(
-        (rp: { permission: { module: string; action: string } }) =>
-          `${rp.permission.module}:${rp.permission.action}`,
+      permissions: targetUser.role.permissions.map(
+        (rp) => `${rp.permission.module}:${rp.permission.action}`,
       ),
     },
   });
 }
 
 export async function createUserHandler(
-  request: RequestHandler,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
   const { email, password, firstName, lastName, roleId } = request.body as {
@@ -138,7 +162,14 @@ export async function createUserHandler(
     roleId: string;
   };
 
-  // Check if email exists
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
   const existingUser = await prisma.user.findUnique({ where: { email } });
   if (existingUser) {
     return reply.status(409).send({
@@ -146,6 +177,27 @@ export async function createUserHandler(
       error: {
         code: "EMAIL_EXISTS",
         message: "El email ya está registrado",
+      },
+    });
+  }
+
+  const targetRole = await prisma.role.findUnique({ where: { id: roleId } });
+  if (!targetRole) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "INVALID_ROLE",
+        message: "Rol inválido",
+      },
+    });
+  }
+
+  if (currentUser.roleLevel > 1 && targetRole.level < currentUser.roleLevel) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes crear usuarios con rol de nivel superior",
       },
     });
   }
@@ -165,7 +217,6 @@ export async function createUserHandler(
     },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { password: _, ...userWithoutPassword } = user;
 
   return reply.status(201).send({
@@ -175,7 +226,7 @@ export async function createUserHandler(
 }
 
 export async function updateUserHandler(
-  request: RequestHandler,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
@@ -186,6 +237,60 @@ export async function updateUserHandler(
     isActive?: boolean;
   };
 
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  const targetUser = await prisma.user.findUnique({
+    where: { id },
+    include: { role: true },
+  });
+
+  if (!targetUser) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "USER_NOT_FOUND", message: "Usuario no encontrado" },
+    });
+  }
+
+  if (
+    currentUser.roleLevel > 1 &&
+    targetUser.role.level < currentUser.roleLevel
+  ) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes modificar usuarios de nivel superior",
+      },
+    });
+  }
+
+  if (data.roleId) {
+    const targetRole = await prisma.role.findUnique({
+      where: { id: data.roleId },
+    });
+    if (!targetRole) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "INVALID_ROLE", message: "Rol inválido" },
+      });
+    }
+    if (currentUser.roleLevel > 1 && targetRole.level < currentUser.roleLevel) {
+      return reply.status(403).send({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message: "No puedes asignar rol de nivel superior",
+        },
+      });
+    }
+  }
+
   const user = await prisma.user.update({
     where: { id },
     data,
@@ -194,7 +299,6 @@ export async function updateUserHandler(
     },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { password: _, ...userWithoutPassword } = user;
 
   return reply.send({
@@ -204,12 +308,54 @@ export async function updateUserHandler(
 }
 
 export async function deleteUserHandler(
-  request: RequestHandler,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
 
-  // Soft delete
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  const targetUser = await prisma.user.findUnique({
+    where: { id },
+    include: { role: true },
+  });
+
+  if (!targetUser) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "USER_NOT_FOUND", message: "Usuario no encontrado" },
+    });
+  }
+
+  if (
+    currentUser.roleLevel > 1 &&
+    targetUser.role.level < currentUser.roleLevel
+  ) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes eliminar usuarios de nivel superior",
+      },
+    });
+  }
+
+  if (targetUser.role.level === 1) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes eliminar usuarios Super Administrador",
+      },
+    });
+  }
+
   await prisma.user.update({
     where: { id },
     data: { isActive: false },
@@ -218,5 +364,96 @@ export async function deleteUserHandler(
   return reply.send({
     success: true,
     message: "Usuario eliminado correctamente",
+  });
+}
+
+export async function getAvailableRolesHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  const roles = await prisma.role.findMany({
+    where:
+      currentUser.roleLevel === 1
+        ? undefined
+        : { level: { gte: currentUser.roleLevel } },
+    orderBy: { level: "asc" },
+  });
+
+  return reply.send({
+    success: true,
+    data: roles,
+  });
+}
+
+export async function toggleUserStatusHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  const targetUser = await prisma.user.findUnique({
+    where: { id },
+    include: { role: true },
+  });
+
+  if (!targetUser) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "USER_NOT_FOUND", message: "Usuario no encontrado" },
+    });
+  }
+
+  if (
+    currentUser.roleLevel > 1 &&
+    targetUser.role.level < currentUser.roleLevel
+  ) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes modificar usuarios de nivel superior",
+      },
+    });
+  }
+
+  if (targetUser.role.level === 1 && currentUser.roleLevel !== 1) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes modificar usuarios Super Administrador",
+      },
+    });
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id },
+    data: { isActive: !targetUser.isActive },
+    include: {
+      role: { select: { id: true, name: true, slug: true, level: true } },
+    },
+  });
+
+  const { password: _, ...userWithoutPassword } = updatedUser;
+
+  return reply.send({
+    success: true,
+    data: userWithoutPassword,
   });
 }
