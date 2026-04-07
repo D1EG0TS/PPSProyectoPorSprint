@@ -1,10 +1,9 @@
 export const config = {
   resend: {
-    apiKey:
-      process.env.RESEND_API_KEY || "re_VmhVn2rA_4jFvr8jtRMRVTDsA11RXtYW3",
+    apiKey: process.env.RESEND_API_KEY || "",
   },
   email: {
-    from: process.env.EMAIL_FROM || "ExProof <noreply@exproof.com>",
+    from: process.env.EMAIL_FROM || "ExProof <noreply@exprooftecmx.com>",
     appName: "ExProof",
     appUrl: process.env.APP_URL || "http://localhost:3000",
     apiUrl: process.env.API_URL || "http://localhost:3001",
