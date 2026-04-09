@@ -79,10 +79,13 @@ export default function EditRolePage() {
     if (!accessToken) return;
 
     try {
-      const [roleRes, permsRes] = await Promise.all([
+      const [roleRes, permsRes] = (await Promise.all([
         rolesApi.get(roleId, accessToken),
         permissionsApi.listByModule(accessToken),
-      ]);
+      ])) as [
+        { success: boolean; data: Role },
+        { success: boolean; data: Permission[] },
+      ];
 
       if (roleRes.success) {
         setRole(roleRes.data);
@@ -95,7 +98,12 @@ export default function EditRolePage() {
       }
 
       if (permsRes.success) {
-        setAllPermissions(permsRes.data);
+        const grouped: PermissionGroup = {};
+        permsRes.data.forEach((perm: Permission) => {
+          if (!grouped[perm.module]) grouped[perm.module] = [];
+          grouped[perm.module].push(perm);
+        });
+        setAllPermissions(grouped);
       }
     } catch (err) {
       console.error("Error loading data:", err);
@@ -123,7 +131,7 @@ export default function EditRolePage() {
     setSaving(true);
 
     try {
-      const response = await rolesApi.update(
+      const response = (await rolesApi.update(
         roleId,
         {
           name: formData.name,
@@ -132,7 +140,7 @@ export default function EditRolePage() {
           permissionIds: formData.permissions,
         },
         accessToken,
-      );
+      )) as { success: boolean; message?: string };
 
       if (response.success) {
         setSuccess("Rol actualizado correctamente");

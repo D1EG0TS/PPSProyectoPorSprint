@@ -7,10 +7,13 @@ import {
   deleteUserHandler,
   getAvailableRolesHandler,
   toggleUserStatusHandler,
+  getUserPermissionsHandler,
+  updateUserPermissionsHandler,
 } from "./controller";
 import {
   createUserSchema,
   updateUserSchema,
+  updateUserPermissionsSchema,
   queryUserSchema,
   idParamSchema,
 } from "@exproof/schemas";
@@ -41,6 +44,24 @@ export async function userRoutes(fastify: FastifyInstance) {
       schema: { params: idParamSchema },
     },
     getUserHandler,
+  );
+
+  fastify.get(
+    "/:id/permissions",
+    {
+      preHandler: [authenticateUser, requirePermission("users:read")],
+      schema: { params: idParamSchema },
+    },
+    getUserPermissionsHandler,
+  );
+
+  fastify.put(
+    "/:id/permissions",
+    {
+      preHandler: [authenticateUser, requirePermission("users:update")],
+      schema: { params: idParamSchema, body: updateUserPermissionsSchema },
+    },
+    updateUserPermissionsHandler,
   );
 
   fastify.post(

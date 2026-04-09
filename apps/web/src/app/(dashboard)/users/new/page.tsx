@@ -60,7 +60,10 @@ export default function NewUserPage() {
     if (!accessToken) return;
 
     try {
-      const response = await usersApi.getAvailableRoles(accessToken);
+      const response = (await usersApi.getAvailableRoles(accessToken)) as {
+        success: boolean;
+        data: Role[];
+      };
       if (response.success) {
         setRoles(response.data);
         if (response.data.length > 0) {
@@ -105,7 +108,7 @@ export default function NewUserPage() {
     setSaving(true);
 
     try {
-      const response = await usersApi.create(
+      const response = (await usersApi.create(
         {
           email: formData.email,
           password: formData.password,
@@ -114,7 +117,7 @@ export default function NewUserPage() {
           roleId: formData.roleId,
         },
         accessToken,
-      );
+      )) as { success: boolean; message?: string };
 
       if (response.success) {
         router.push("/users");

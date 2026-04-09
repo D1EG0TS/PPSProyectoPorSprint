@@ -36,6 +36,7 @@ model User {
   auditLogs      AuditLog[]
   passwordResets PasswordReset[]
   emailVerifications EmailVerification[]
+  customPermissions UserPermission[]
 
   @@index([email])
   @@index([roleId])
@@ -145,7 +146,8 @@ model Permission {
   description String?
   createdAt   DateTime @default(now())
 
-  roles       RolePermission[]
+  roles            RolePermission[]
+  userPermissions  UserPermission[]
 
   @@unique([module, action])
   @@index([module])
@@ -159,6 +161,25 @@ model RolePermission {
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
+}
+
+// ============================================================================
+// USER CUSTOM PERMISSIONS (Overrides & Extensions)
+// ============================================================================
+
+model UserPermission {
+  id           String    @id @default(uuid())
+  userId       String
+  permissionId String
+  grantedBy    String?   // User ID who granted this permission
+  grantedAt    DateTime  @default(now())
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+  @@index([permissionId])
 }
 
 // ============================================================================
@@ -181,5 +202,140 @@ model AuditLog {
   @@index([userId])
   @@index([entity, entityId])
   @@index([action])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// INVENTORY - Materiales, Herramientas, EPP, Equipos
+// ============================================================================
+
+model InventoryCategory {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  type        String   // "material", "tool", "measurement", "epp", "it", "other"
+  parentId    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent      InventoryCategory? @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    InventoryCategory[] @relation("CategoryHierarchy")
+  items       InventoryItem[]
+
+  @@index([type])
+  @@index([parentId])
+  @@index([slug])
+}
+
+model InventoryItem {
+  id            String   @id @default(uuid())
+  name          String
+  sku           String   @unique
+  barcode       String?
+  description   String?
+  categoryId    String
+  type          String   // "material", "tool", "measurement", "epp", "it"
+  unit          String
+  unitEquivalence Float?
+  currentStock  Float    @default(0)
+  minStock      Float    @default(0)
+  maxStock      Float?
+  purchasePrice Decimal? @db.Decimal(10, 2)
+  salePrice     Decimal? @db.Decimal(10, 2)
+  warehouseId   String?
+  location      String?
+  isActive      Boolean  @default(true)
+  requiresTracking Boolean @default(false)
+  
+  // Soft delete and traceability
+  deletedAt     DateTime?
+  deletedBy     String?
+  
+  // Images and Documents
+  imageUrl      String?  // Primary image URL
+  images        Json?    // Array of image URLs ["img1.jpg", "img2.jpg"]
+  documents     Json?    // Array of documents [{"type": "ficha", "name": "ficha.pdf", "url": "..."}]
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  createdBy    String?
+  updatedBy    String?
+
+  category     InventoryCategory @relation(fields: [categoryId], references: [id])
+  warehouse    InventoryWarehouse? @relation(fields: [warehouseId], references: [id])
+  movements    InventoryMovement[]
+  adjustments  InventoryAdjustment[]
+
+  @@index([categoryId])
+  @@index([warehouseId])
+  @@index([sku])
+  @@index([type])
+  @@index([isActive, deletedAt])
+}
+
+model InventoryWarehouse {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  description String?
+  address     String?
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       InventoryItem[]
+  outgoingMovements InventoryMovement[] @relation("MovementFromWarehouse")
+  incomingMovements InventoryMovement[] @relation("MovementToWarehouse")
+
+  @@index([code])
+}
+
+model InventoryMovement {
+  id            String   @id @default(uuid())
+  type          String   // "IN", "OUT", "TRANSFER", "ADJUST"
+  status        String   @default("PENDING") // "PENDING", "APPLIED", "CANCELLED"
+  itemId        String
+  variantId     String?
+  quantity      Float
+  fromWarehouseId String?
+  toWarehouseId   String?
+  reference     String?
+  notes         String?
+  unitPrice     Decimal? @db.Decimal(10, 2)
+  totalPrice    Decimal? @db.Decimal(10, 2)
+  createdAt     DateTime @default(now())
+  appliedAt     DateTime?
+  cancelledAt   DateTime?
+  createdBy     String?
+
+  item          InventoryItem @relation(fields: [itemId], references: [id])
+  fromWarehouse InventoryWarehouse? @relation("MovementFromWarehouse", fields: [fromWarehouseId], references: [id])
+  toWarehouse   InventoryWarehouse? @relation("MovementToWarehouse", fields: [toWarehouseId], references: [id])
+
+  @@index([itemId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model InventoryAdjustment {
+  id          String   @id @default(uuid())
+  itemId      String
+  type        String   // "INCREASE", "DECREASE", "CORRECTION"
+  quantity    Float
+  reason      String   // "AUDIT", "DAMAGE", "EXPIRY", "OTHER"
+  notes       String?
+  previousStock Float
+  newStock    Float
+  createdAt   DateTime @default(now())
+  createdBy   String?
+
+  item        InventoryItem @relation(fields: [itemId], references: [id])
+
+  @@index([itemId])
+  @@index([type])
   @@index([createdAt])
 }

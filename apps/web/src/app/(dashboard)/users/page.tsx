@@ -61,10 +61,13 @@ export default function UsersPage() {
     if (!accessToken) return;
 
     try {
-      const [usersRes, rolesRes] = await Promise.all([
+      const [usersRes, rolesRes] = (await Promise.all([
         usersApi.list({}, accessToken),
         usersApi.getAvailableRoles(accessToken),
-      ]);
+      ])) as [
+        { success: boolean; data: { items: User[] } },
+        { success: boolean; data: Role[] },
+      ];
 
       if (usersRes.success) {
         setUsers(usersRes.data.items);
@@ -248,7 +251,9 @@ export default function UsersPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => router.push(`/users/${u.id}`)}
+                              onClick={() =>
+                                router.push(`/users/permissions/${u.id}`)
+                              }
                             >
                               <Icon name="pencil" className="h-4 w-4" />
                             </Button>

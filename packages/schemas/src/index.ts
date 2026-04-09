@@ -288,3 +288,10 @@ export type QueryRoleInput = z.infer<typeof queryRoleSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ToggleUserStatusInput = z.infer<typeof toggleUserStatusSchema>;
 export type AssignRoleInput = z.infer<typeof assignRoleSchema>;
+
+
+export const updateUserPermissionsSchema = z.object({
+  permissionIds: z.array(z.string().uuid()).default([]),
+});
+
+export type UpdateUserPermissionsInput = z.infer<typeof updateUserPermissionsSchema>;

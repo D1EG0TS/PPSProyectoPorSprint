@@ -77,10 +77,13 @@ export default function EditUserPage() {
     if (!accessToken) return;
 
     try {
-      const [userRes, rolesRes] = await Promise.all([
+      const [userRes, rolesRes] = (await Promise.all([
         usersApi.get(userId, accessToken),
         usersApi.getAvailableRoles(accessToken),
-      ]);
+      ])) as [
+        { success: boolean; data: User },
+        { success: boolean; data: Role[] },
+      ];
 
       if (userRes.success) {
         setUser(userRes.data);
@@ -112,7 +115,7 @@ export default function EditUserPage() {
     setSaving(true);
 
     try {
-      const response = await usersApi.update(
+      const response = (await usersApi.update(
         userId,
         {
           firstName: formData.firstName,
@@ -121,7 +124,7 @@ export default function EditUserPage() {
           isActive: formData.isActive,
         },
         accessToken,
-      );
+      )) as { success: boolean; message?: string };
 
       if (response.success) {
         setSuccess("Usuario actualizado correctamente");
@@ -141,7 +144,11 @@ export default function EditUserPage() {
 
     setSaving(true);
     try {
-      const response = await usersApi.toggleStatus(userId, accessToken);
+      const response = (await usersApi.toggleStatus(userId, accessToken)) as {
+        success: boolean;
+        message?: string;
+        data?: { isActive: boolean };
+      };
       if (response.success) {
         setFormData((prev) => ({ ...prev, isActive: !prev.isActive }));
         setSuccess(

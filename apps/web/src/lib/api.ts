@@ -123,6 +123,10 @@ export const usersApi = {
   getAvailableRoles: (token: string) => api.get("/users/roles", token),
   toggleStatus: (id: string, token: string) =>
     api.post(`/users/${id}/toggle-status`, {}, token),
+  getPermissions: (id: string, token: string) =>
+    api.get(`/users/${id}/permissions`, token),
+  updatePermissions: (id: string, permissionIds: string[], token: string) =>
+    api.put(`/users/${id}/permissions`, { permissionIds }, token),
 };
 
 export const rolesApi = {
@@ -147,4 +151,94 @@ export const auditApi = {
     return api.get(`/audit${query}`, token);
   },
   get: (id: string, token: string) => api.get(`/audit/${id}`, token),
+};
+
+export const inventoryApi = {
+  list: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/items${query}`, token);
+  },
+  get: (id: string, token: string) => api.get(`/inventory/items/${id}`, token),
+  create: (data: unknown, token: string) =>
+    api.post("/inventory/items", data, token),
+  update: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/items/${id}`, data, token),
+  delete: (id: string, token: string) =>
+    api.delete(`/inventory/items/${id}`, token),
+  listMovements: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/movements${query}`, token);
+  },
+  createMovement: (data: unknown, token: string) =>
+    api.post("/inventory/movements", data, token),
+  getCategories: (token?: string) => api.get("/inventory/categories", token),
+  getWarehouses: (token?: string) => api.get("/inventory/warehouses", token),
+  getStats: (token?: string) => api.get("/inventory/stats", token),
+  uploadFile: async (
+    itemId: string,
+    file: File,
+    type: string,
+    documentType?: string,
+    token?: string,
+  ) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", type);
+    if (documentType) formData.append("documentType", documentType);
+
+    const response = await fetch(
+      `${API_URL}/inventory/items/${itemId}/upload`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: token ? `Bearer ${token}` : "",
+        },
+        body: formData,
+        credentials: "include",
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error?.message || "Error uploading file");
+    }
+    return data;
+  },
+  deleteFile: (itemId: string, filename: string, token: string) =>
+    api.delete(
+      `/inventory/items/${itemId}/files/${encodeURIComponent(filename)}`,
+      token,
+    ),
+  setPrimaryImage: (itemId: string, imageUrl: string, token: string) =>
+    api.put(`/inventory/items/${itemId}/primary-image`, { imageUrl }, token),
+  getQRCode: (itemId: string, token: string) =>
+    api.get(`/inventory/items/${itemId}/qr`, token),
+  getDeletedItems: (
+    token: string,
+    query?: { page?: number; limit?: number; type?: string; search?: string },
+  ) => {
+    const params = new URLSearchParams();
+    if (query?.page) params.set("page", query.page.toString());
+    if (query?.limit) params.set("limit", query.limit.toString());
+    if (query?.type) params.set("type", query.type);
+    if (query?.search) params.set("search", query.search);
+    const qs = params.toString();
+    return api.get(`/inventory/items-deleted${qs ? `?${qs}` : ""}`, token);
+  },
+  restoreItem: (itemId: string, token: string) =>
+    api.post(`/inventory/items/${itemId}/restore`, {}, token),
+  getItemAuditLog: (
+    itemId: string,
+    token: string,
+    query?: { page?: number; limit?: number },
+  ) => {
+    const params = new URLSearchParams();
+    if (query?.page) params.set("page", query.page.toString());
+    if (query?.limit) params.set("limit", query.limit.toString());
+    const qs = params.toString();
+    return api.get(
+      `/inventory/items/${itemId}/audit-log${qs ? `?${qs}` : ""}`,
+      token,
+    );
+  },
 };

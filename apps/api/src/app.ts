@@ -3,6 +3,9 @@ import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
+import path from "path";
 import {
   serializerCompiler,
   validatorCompiler,
@@ -16,6 +19,7 @@ import { healthRoutes } from "./modules/health/routes";
 import { auditRoutes } from "./modules/audit/routes";
 import { roleRoutes } from "./modules/roles/routes";
 import { permissionRoutes } from "./modules/permissions/routes";
+import { inventoryRoutes } from "./modules/inventory/routes";
 import { authPlugin } from "./plugins/auth";
 import { registerRateLimitPlugin } from "./plugins/rate-limit";
 
@@ -74,6 +78,21 @@ export async function buildApp(): Promise<FastifyInstance> {
     parseOptions: {},
   });
 
+  // Multipart for file uploads
+  await appWithProvider.register(multipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB max
+      files: 10,
+    },
+  });
+
+  // Static files for uploads
+  await appWithProvider.register(fastifyStatic, {
+    root: path.join(process.cwd(), "uploads"),
+    prefix: "/uploads/",
+    decorateReply: false,
+  });
+
   await registerRateLimitPlugin(appWithProvider);
 
   await appWithProvider.register(swagger, {
@@ -105,6 +124,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await appWithProvider.register(auditRoutes, { prefix: "/audit" });
   await appWithProvider.register(roleRoutes, { prefix: "/roles" });
   await appWithProvider.register(permissionRoutes, { prefix: "/permissions" });
+  await appWithProvider.register(inventoryRoutes, { prefix: "/inventory" });
 
   appWithProvider.setErrorHandler((error: FastifyError, request, reply) => {
     appWithProvider.log.error(error);

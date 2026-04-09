@@ -31,7 +31,7 @@ interface PermissionGroup {
 
 export default function RolesPage() {
   const router = useRouter();
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, accessToken, isAuthenticated } = useAuthStore();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<PermissionGroup>({});
   const [loading, setLoading] = useState(true);
@@ -55,11 +55,15 @@ export default function RolesPage() {
   }, [isAuthenticated, user]);
 
   const loadData = async () => {
+    if (!accessToken) return;
     try {
-      const [rolesRes, permsRes] = await Promise.all([
-        rolesApi.list({ includePermissions: "true" }),
-        permissionsApi.listByModule(),
-      ]);
+      const [rolesRes, permsRes] = (await Promise.all([
+        rolesApi.list({ includePermissions: "true" }, accessToken),
+        permissionsApi.listByModule(accessToken),
+      ])) as [
+        { success: boolean; data: { items: Role[] } },
+        { success: boolean; data: PermissionGroup },
+      ];
 
       if (rolesRes.success) {
         setRoles(rolesRes.data.items);

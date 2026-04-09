@@ -457,3 +457,198 @@ export async function toggleUserStatusHandler(
     data: userWithoutPassword,
   });
 }
+
+export async function getUserPermissionsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  if (currentUser.roleLevel > 2) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "Solo Super Admin y Admin pueden gestionar permisos",
+      },
+    });
+  }
+
+  const targetUser = await prisma.user.findUnique({
+    where: { id },
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: { permission: true },
+          },
+        },
+      },
+      customPermissions: {
+        include: { permission: true },
+      },
+    },
+  });
+
+  if (!targetUser) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "USER_NOT_FOUND", message: "Usuario no encontrado" },
+    });
+  }
+
+  const rolePermissions = targetUser.role.permissions.map(
+    (p) => `${p.permission.module}:${p.permission.action}`,
+  );
+
+  const customPermissions = targetUser.customPermissions.map(
+    (p) => `${p.permission.module}:${p.permission.action}`,
+  );
+
+  const allPermissions = await prisma.permission.findMany({
+    orderBy: [{ module: "asc" }, { action: "asc" }],
+  });
+
+  const permissionsByModule: Record<
+    string,
+    Array<{
+      id: string;
+      action: string;
+      description: string | null;
+      isInherited: boolean;
+      isCustom: boolean;
+    }>
+  > = {};
+
+  for (const perm of allPermissions) {
+    const permKey = `${perm.module}:${perm.action}`;
+    const isInherited = rolePermissions.includes(permKey);
+    const isCustom = customPermissions.includes(permKey);
+
+    if (!permissionsByModule[perm.module]) {
+      permissionsByModule[perm.module] = [];
+    }
+
+    permissionsByModule[perm.module].push({
+      id: perm.id,
+      action: perm.action,
+      description: perm.description,
+      isInherited,
+      isCustom,
+    });
+  }
+
+  return reply.send({
+    success: true,
+    data: {
+      rolePermissions,
+      customPermissions,
+      permissionsByModule,
+      roleName: targetUser.role.name,
+      roleLevel: targetUser.role.level,
+    },
+  });
+}
+
+export async function updateUserPermissionsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const { permissionIds } = request.body as { permissionIds: string[] };
+
+  const currentUser = request.user;
+  if (!currentUser) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "No autenticado" },
+    });
+  }
+
+  if (currentUser.roleLevel > 2) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "Solo Super Admin y Admin pueden gestionar permisos",
+      },
+    });
+  }
+
+  const targetUser = await prisma.user.findUnique({
+    where: { id },
+    include: { role: true },
+  });
+
+  if (!targetUser) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "USER_NOT_FOUND", message: "Usuario no encontrado" },
+    });
+  }
+
+  if (targetUser.role.level === 1 && currentUser.roleLevel !== 1) {
+    return reply.status(403).send({
+      success: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "No puedes modificar permisos de Super Administrador",
+      },
+    });
+  }
+
+  await prisma.userPermission.deleteMany({
+    where: { userId: id },
+  });
+
+  if (permissionIds.length > 0) {
+    await prisma.userPermission.createMany({
+      data: permissionIds.map((permId) => ({
+        userId: id,
+        permissionId: permId,
+        grantedBy: currentUser.id,
+      })),
+    });
+  }
+
+  const updatedUser = await prisma.user.findUnique({
+    where: { id },
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: { permission: true },
+          },
+        },
+      },
+      customPermissions: {
+        include: { permission: true },
+      },
+    },
+  });
+
+  const rolePermissions = updatedUser!.role.permissions.map(
+    (p) => `${p.permission.module}:${p.permission.action}`,
+  );
+  const customPermissions = updatedUser!.customPermissions.map(
+    (p) => `${p.permission.module}:${p.permission.action}`,
+  );
+  const effectivePermissions = [...new Set([...rolePermissions, ...customPermissions])];
+
+  return reply.send({
+    success: true,
+    data: {
+      rolePermissions,
+      customPermissions,
+      effectivePermissions,
+    },
+  });
+}

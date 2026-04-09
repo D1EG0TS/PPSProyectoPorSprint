@@ -37,6 +37,19 @@ import {
   Ban,
   Check,
   Loader2,
+  Eye,
+  Search,
+  Save,
+  ArrowRight,
+  FileText,
+  File,
+  Image,
+  Star,
+  QrCode,
+  Printer,
+  Trash2,
+  AlertTriangle,
+  XCircle,
 } from "lucide-react";
 
 export const icons = {
@@ -77,6 +90,19 @@ export const icons = {
   ban: Ban,
   check: Check,
   loader: Loader2,
+  eye: Eye,
+  search: Search,
+  save: Save,
+  "arrow-right": ArrowRight,
+  "file-text": FileText,
+  file: File,
+  image: Image,
+  star: Star,
+  "qr-code": QrCode,
+  printer: Printer,
+  "trash-2": Trash2,
+  "alert-triangle": AlertTriangle,
+  "x-circle": XCircle,
 };
 
 export type IconName = keyof typeof icons;
