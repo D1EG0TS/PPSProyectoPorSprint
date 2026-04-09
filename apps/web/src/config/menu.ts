@@ -97,61 +97,62 @@ export const menuConfig: MenuItem[] = [
     label: "Flota Vehicular",
     icon: "car",
     route: "/vehicles",
-    requiredPermissions: ["vehicles:read"],
+    requiredPermissions: ["fleet:read"],
     children: [
       {
         id: "vehicles-list",
         label: "Vehículos",
         icon: "truck",
         route: "/vehicles/list",
-        requiredPermissions: ["vehicles:read"],
+        requiredPermissions: ["fleet:read"],
       },
       {
         id: "vehicles-assignments",
         label: "Asignaciones",
         icon: "users",
         route: "/vehicles/assignments",
-        requiredPermissions: ["vehicles:read", "vehicles:create"],
+        requiredPermissions: ["fleet:read", "fleet:create"],
       },
       {
         id: "vehicles-maintenance",
         label: "Mantenimiento",
         icon: "wrench",
         route: "/vehicles/maintenance",
-        requiredPermissions: ["vehicles:read", "vehicles:update"],
+        requiredPermissions: ["fleet:read", "fleet:update"],
       },
     ],
   },
-  {
-    id: "epp",
-    label: "EPP",
-    icon: "hard-hat",
-    route: "/epp",
-    requiredPermissions: ["epp:read"],
-    children: [
-      {
-        id: "epp-inventory",
-        label: "Inventario EPP",
-        icon: "package",
-        route: "/epp/inventory",
-        requiredPermissions: ["epp:read"],
-      },
-      {
-        id: "epp-requests",
-        label: "Solicitudes",
-        icon: "clipboard-list",
-        route: "/epp/requests",
-        requiredPermissions: ["epp:read", "epp:create"],
-      },
-      {
-        id: "epp-distribution",
-        label: "Distribución",
-        icon: "distribution",
-        route: "/epp/distribution",
-        requiredPermissions: ["epp:read", "epp:create"],
-      },
-    ],
-  },
+  // EPP - temporalmente deshabilitado (módulo no existe en seed)
+  // {
+  //   id: "epp",
+  //   label: "EPP",
+  //   icon: "hard-hat",
+  //   route: "/epp",
+  //   requiredPermissions: ["epp:read"],
+  //   children: [
+  //     {
+  //       id: "epp-inventory",
+  //       label: "Inventario EPP",
+  //       icon: "package",
+  //       route: "/epp/inventory",
+  //       requiredPermissions: ["epp:read"],
+  //     },
+  //     {
+  //       id: "epp-requests",
+  //       label: "Solicitudes",
+  //       icon: "clipboard-list",
+  //       route: "/epp/requests",
+  //       requiredPermissions: ["epp:read", "epp:create"],
+  //     },
+  //     {
+  //       id: "epp-distribution",
+  //       label: "Distribución",
+  //       icon: "distribution",
+  //       route: "/epp/distribution",
+  //       requiredPermissions: ["epp:read", "epp:create"],
+  //     },
+  //   ],
+  // },
   {
     id: "requests",
     label: "Solicitudes",
@@ -258,42 +259,52 @@ export function filterMenuByPermissions(
   userPermissions: string[],
   userRoleLevel?: number,
 ): MenuItem[] {
-  const userPermissionSet = new Set(userPermissions);
+  const permittedSet = new Set(userPermissions);
+  const effectiveRoleLevel = userRoleLevel ?? 999;
 
-  function hasPermission(item: MenuItem): boolean {
-    if (item.requiredPermissions.length === 0) return true;
-    if (
-      !userPermissionSet.has("users:read") &&
-      item.requiredPermissions.includes("users:read")
-    ) {
-      return false;
+  function canAccess(item: MenuItem): boolean {
+    // Sin permisos requeridos y sin nivel = accesible para todos
+    if (item.requiredPermissions.length === 0 && !item.requiredLevel) {
+      return true;
     }
-    return item.requiredPermissions.some((perm) => userPermissionSet.has(perm));
+
+    // Verificar nivel de rol (nivel menor = más privilegio)
+    if (item.requiredLevel && effectiveRoleLevel) {
+      if (effectiveRoleLevel > item.requiredLevel) {
+        return false;
+      }
+    }
+
+    // Verificar permisos - debe tener AL MENOS uno de los requeridos
+    if (item.requiredPermissions.length > 0) {
+      const hasAccess = item.requiredPermissions.some((p) =>
+        permittedSet.has(p),
+      );
+      if (!hasAccess) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
-  function hasLevelAccess(item: MenuItem): boolean {
-    if (!item.requiredLevel) return true;
-    if (!userRoleLevel) return false;
-    return userRoleLevel <= item.requiredLevel;
-  }
-
-  function filterItems(items: MenuItem[]): MenuItem[] {
+  function filterRecursive(items: MenuItem[]): MenuItem[] {
     return items
-      .filter((item) => hasPermission(item) && hasLevelAccess(item))
+      .filter(canAccess)
       .map((item) => ({
         ...item,
-        children: item.children ? filterItems(item.children) : undefined,
+        children: item.children ? filterRecursive(item.children) : undefined,
       }))
       .filter((item) => {
-        if (item.route && item.children && item.children.length > 0) {
+        // Mostrar si tiene route pero sin children
+        if (item.route && (!item.children || item.children.length === 0))
           return true;
-        }
-        if (item.children && item.children.length === 0) {
-          return false;
-        }
-        return true;
+        // Mostrar si tiene children visibles
+        if (item.children && item.children.length > 0) return true;
+        // Ocultar items sin contenido
+        return false;
       });
   }
 
-  return filterItems(menu);
+  return filterRecursive(menu);
 }

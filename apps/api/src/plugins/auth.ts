@@ -19,97 +19,144 @@ export async function authPlugin(fastify: FastifyInstance) {
   fastify.decorateRequest("user", undefined);
 
   fastify.addHook(
-    "onRequest",
+    "preHandler",
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const publicRoutes = [
-        "/health",
-        "/auth/login",
-        "/auth/register",
-        "/auth/refresh",
-        "/docs",
-      ];
-
-      if (publicRoutes.some((route) => request.url.startsWith(route))) {
-        return;
-      }
-
-      const authHeader = request.headers.authorization;
-
-      if (!authHeader?.startsWith("Bearer ")) {
-        fastify.log.info(
-          { authHeader, url: request.url },
-          "[Auth] No Bearer token",
-        );
-        return reply.status(401).send({
-          success: false,
-          error: {
-            code: "UNAUTHORIZED",
-            message: "Token de autenticación requerido",
-          },
-        });
-      }
-
-      try {
-        const token = authHeader.substring(7);
-        const payload = await verifyToken(token);
-
-        if (payload.type !== "access") {
-          throw new Error("Token inválido");
-        }
-
-        const user = await prisma.user.findUnique({
-          where: { id: payload.sub },
-          include: {
-            role: {
-              include: {
-                permissions: {
-                  include: { permission: true },
-                },
-              },
-            },
-          },
-        });
-
-        if (!user || !user.isActive) {
-          throw new Error("Usuario no encontrado o inactivo");
-        }
-
-        request.user = {
-          id: user.id,
-          email: user.email,
-          roleId: user.roleId,
-          roleLevel: user.role.level,
-          roleSlug: user.role.slug,
-          permissions: user.role.permissions.map(
-            (rp: { permission: { module: string; action: string } }) =>
-              `${rp.permission.module}:${rp.permission.action}`,
-          ),
-        };
-      } catch (error) {
-        fastify.log.error(
-          { error, url: request.url },
-          "[Auth] Token verification failed",
-        );
-        return reply.status(401).send({
-          success: false,
-          error: {
-            code: "UNAUTHORIZED",
-            message: "Token inválido o expirado",
-          },
-        });
-      }
+      await authenticateUser(request, reply);
     },
   );
 }
 
+export async function authenticateUser(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const fastify = request.server as FastifyInstance;
+
+  fastify.log.info(
+    { url: request.url, method: request.method },
+    "[Auth] authenticateUser called",
+  );
+
+  const publicRoutes = [
+    "/health",
+    "/auth/login",
+    "/auth/register/request",
+    "/auth/register/verify",
+    "/auth/password-reset/request",
+    "/auth/password-reset/verify",
+    "/auth/password-reset/confirm",
+    "/auth/email/verify",
+    "/auth/email/resend",
+    "/docs",
+  ];
+
+  if (publicRoutes.some((route) => request.url.startsWith(route))) {
+    return;
+  }
+
+  const authHeader = request.headers.authorization;
+
+  if (!authHeader?.startsWith("Bearer ")) {
+    fastify.log.info(
+      { authHeader, url: request.url },
+      "[Auth] No Bearer token",
+    );
+    return reply.status(401).send({
+      success: false,
+      error: {
+        code: "UNAUTHORIZED",
+        message: "Token de autenticación requerido",
+      },
+    });
+  }
+
+  try {
+    const token = authHeader.substring(7);
+    fastify.log.info(
+      { url: request.url, tokenPrefix: token.substring(0, 20) },
+      "[Auth] Verifying",
+    );
+
+    const payload = await verifyToken(token);
+
+    if (payload.type !== "access") {
+      throw new Error("Token inválido");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: {
+        role: {
+          include: {
+            permissions: {
+              include: { permission: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user || !user.isActive) {
+      throw new Error("Usuario no encontrado o inactivo");
+    }
+
+    request.user = {
+      id: user.id,
+      email: user.email,
+      roleId: user.roleId,
+      roleLevel: user.role.level,
+      roleSlug: user.role.slug,
+      permissions: user.role.permissions.map(
+        (rp: { permission: { module: string; action: string } }) =>
+          `${rp.permission.module}:${rp.permission.action}`,
+      ),
+    };
+
+    fastify.log.info(
+      {
+        url: request.url,
+        userEmail: request.user.email,
+        roleLevel: request.user.roleLevel,
+        permissions: request.user.permissions,
+        permissionCount: request.user.permissions.length,
+      },
+      "[Auth] User authenticated successfully",
+    );
+  } catch (error) {
+    fastify.log.error(
+      { error, url: request.url },
+      "[Auth] Token verification failed",
+    );
+    return reply.status(401).send({
+      success: false,
+      error: {
+        code: "UNAUTHORIZED",
+        message: "Token inválido o expirado",
+      },
+    });
+  }
+}
+
 export function requirePermission(permission: string) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
+    const log = reply.log;
+    log.info(
+      {
+        url: request.url,
+        userEmail: request.user?.email || "NO_USER",
+        permissions: request.user?.permissions || [],
+        required: permission,
+        hasUser: !!request.user,
+      },
+      "[RequirePermission] Checking",
+    );
+
     if (!request.user) {
       return reply.status(401).send({
         success: false,
         error: {
           code: "UNAUTHORIZED",
-          message: "No autenticado",
+          message: "No autenticado - request.user es undefined",
         },
       });
     }

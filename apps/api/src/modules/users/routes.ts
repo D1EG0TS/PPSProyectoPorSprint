@@ -14,13 +14,13 @@ import {
   queryUserSchema,
   idParamSchema,
 } from "@exproof/schemas";
-import { requirePermission } from "../../plugins/auth";
+import { authenticateUser, requirePermission } from "../../plugins/auth";
 
 export async function userRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/",
     {
-      preHandler: [requirePermission("users:read")],
+      preHandler: [authenticateUser, requirePermission("users:read")],
       schema: { querystring: queryUserSchema },
     },
     listUsersHandler,
@@ -29,7 +29,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/roles",
     {
-      preHandler: [requirePermission("users:read")],
+      preHandler: [authenticateUser, requirePermission("users:read")],
     },
     getAvailableRolesHandler,
   );
@@ -37,7 +37,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/:id",
     {
-      preHandler: [requirePermission("users:read")],
+      preHandler: [authenticateUser, requirePermission("users:read")],
       schema: { params: idParamSchema },
     },
     getUserHandler,
@@ -46,7 +46,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/",
     {
-      preHandler: [requirePermission("users:create")],
+      preHandler: [authenticateUser, requirePermission("users:create")],
       schema: { body: createUserSchema },
     },
     createUserHandler,
@@ -55,7 +55,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.put(
     "/:id",
     {
-      preHandler: [requirePermission("users:update")],
+      preHandler: [authenticateUser, requirePermission("users:update")],
       schema: { params: idParamSchema, body: updateUserSchema },
     },
     updateUserHandler,
@@ -64,7 +64,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/:id/toggle-status",
     {
-      preHandler: [requirePermission("users:update")],
+      preHandler: [authenticateUser, requirePermission("users:update")],
       schema: { params: idParamSchema },
     },
     toggleUserStatusHandler,
@@ -73,7 +73,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.delete(
     "/:id",
     {
-      preHandler: [requirePermission("users:delete")],
+      preHandler: [authenticateUser, requirePermission("users:delete")],
       schema: { params: idParamSchema },
     },
     deleteUserHandler,

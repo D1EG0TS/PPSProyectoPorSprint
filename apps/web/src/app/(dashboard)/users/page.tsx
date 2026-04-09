@@ -39,7 +39,9 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  const canManageUsers = (user?.roleLevel ?? 999) <= 2;
+  const userRoleLevel = user?.role?.level ?? 999;
+  const isSuperAdmin = userRoleLevel === 1;
+  const canViewUsers = userRoleLevel <= 2;
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -47,7 +49,7 @@ export default function UsersPage() {
       return;
     }
 
-    if ((user?.roleLevel ?? 999) > 2) {
+    if (userRoleLevel > 2) {
       router.push("/dashboard");
       return;
     }
@@ -121,7 +123,7 @@ export default function UsersPage() {
             Gestión de usuarios del sistema
           </p>
         </div>
-        {canManageUsers && (
+        {isSuperAdmin && (
           <Button onClick={() => router.push("/users/new")}>
             <Icon name="plus" className="mr-2 h-4 w-4" />
             Nuevo Usuario
@@ -187,7 +189,7 @@ export default function UsersPage() {
                   <th className="px-4 py-3 text-left text-sm font-medium">
                     Fecha
                   </th>
-                  {canManageUsers && (
+                  {isSuperAdmin && (
                     <th className="px-4 py-3 text-right text-sm font-medium">
                       Acciones
                     </th>
@@ -240,7 +242,7 @@ export default function UsersPage() {
                       <td className="px-4 py-3 text-sm text-muted-foreground">
                         {new Date(u.createdAt).toLocaleDateString("es-MX")}
                       </td>
-                      {canManageUsers && (
+                      {isSuperAdmin && (
                         <td className="px-4 py-3 text-right">
                           <div className="flex gap-2 justify-end">
                             <Button

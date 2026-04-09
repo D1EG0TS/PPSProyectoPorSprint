@@ -109,6 +109,7 @@ export default function LoginPage() {
           {
             ...response.data.user,
             permissions: response.data.user.permissions || [],
+            roleLevel: response.data.user.role?.level ?? 999,
           },
           response.data.tokens.accessToken,
           "",

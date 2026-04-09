@@ -1,15 +1,12 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import prisma from "@exproof/db";
 
-interface PermissionQuery {
-  includeModule?: boolean;
-}
-
 export async function listPermissionsHandler(
-  request: FastifyRequest<{ Querystring: PermissionQuery }>,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
-  const { includeModule = false } = request.query || {};
+  const { includeModule = false } =
+    (request.query as { includeModule?: boolean }) || {};
 
   const permissions = await prisma.permission.findMany({
     orderBy: [{ module: "asc" }, { action: "asc" }],

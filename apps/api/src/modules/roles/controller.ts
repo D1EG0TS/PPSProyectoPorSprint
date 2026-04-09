@@ -1,32 +1,16 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import prisma from "@exproof/db";
 
-interface RoleQuery {
-  page?: number;
-  limit?: number;
-  includePermissions?: boolean;
-}
-
-interface RoleParams {
-  id: string;
-}
-
-interface UpdateRoleBody {
-  name?: string;
-  description?: string;
-  isActive?: boolean;
-  permissionIds?: string[];
-}
-
 export async function listRolesHandler(
-  request: FastifyRequest<{ Querystring: RoleQuery }>,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
-  const {
-    page = 1,
-    limit = 20,
-    includePermissions = false,
-  } = request.query || {};
+  const query = request.query as {
+    page?: number;
+    limit?: number;
+    includePermissions?: boolean;
+  };
+  const { page = 1, limit = 20, includePermissions = false } = query || {};
 
   const [total, roles] = await Promise.all([
     prisma.role.count(),
@@ -79,10 +63,11 @@ export async function listRolesHandler(
 }
 
 export async function getRoleHandler(
-  request: FastifyRequest<{ Params: RoleParams }>,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
-  const { id } = request.params;
+  const params = request.params as { id: string };
+  const { id } = params;
 
   const role = await prisma.role.findUnique({
     where: { id },
@@ -112,11 +97,18 @@ export async function getRoleHandler(
 }
 
 export async function updateRoleHandler(
-  request: FastifyRequest<{ Params: RoleParams; Body: UpdateRoleBody }>,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
-  const { id } = request.params;
-  const data = request.body || {};
+  const params = request.params as { id: string };
+  const { id } = params;
+  const data =
+    (request.body as {
+      name?: string;
+      description?: string;
+      isActive?: boolean;
+      permissionIds?: string[];
+    }) || {};
 
   const currentUser = request.user;
   if (!currentUser) {

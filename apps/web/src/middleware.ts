@@ -3,17 +3,54 @@ import type { NextRequest } from "next/server";
 
 const API_URL = "http://localhost:3001";
 
+function extractToken(request: NextRequest): string {
+  const authHeader = request.headers.get("Authorization");
+  if (authHeader?.startsWith("Bearer ")) {
+    return authHeader.substring(7);
+  }
+
+  const cookieHeader = request.headers.get("Cookie") || "";
+  const cookies = Object.fromEntries(
+    cookieHeader.split(";").map((c) => {
+      const [key, ...val] = c.trim().split("=");
+      return [key, val.join("=")];
+    }),
+  );
+
+  if (cookies["accessToken"]) {
+    return cookies["accessToken"];
+  }
+
+  if (cookies["auth-storage"]) {
+    try {
+      const authData = JSON.parse(decodeURIComponent(cookies["auth-storage"]));
+      if (authData.state?.accessToken) {
+        return authData.state.accessToken;
+      }
+    } catch {}
+  }
+
+  return "";
+}
+
 export async function middleware(request: NextRequest) {
   const url = new URL(request.url);
   const apiPath = url.pathname.replace(/^\/api/, "") || "/";
   const apiUrl = `${API_URL}${apiPath}${url.search}`;
 
+  const token = extractToken(request);
+  const cookieHeader = request.headers.get("Cookie") || "";
+
   console.log("[Middleware] Processing:", request.method, apiUrl);
+  console.log(
+    "[Middleware] Token extracted:",
+    token ? `${token.substring(0, 20)}...` : "NONE",
+  );
+  console.log("[Middleware] Cookies:", cookieHeader.substring(0, 100));
 
   let body: string | undefined;
   if (request.method !== "GET" && request.method !== "HEAD") {
     body = await request.text();
-    console.log("[Middleware] Body:", body);
   }
 
   try {
@@ -22,8 +59,8 @@ export async function middleware(request: NextRequest) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        Authorization: request.headers.get("Authorization") || "",
-        Cookie: request.headers.get("Cookie") || "",
+        Authorization: token ? `Bearer ${token}` : "",
+        Cookie: cookieHeader,
       },
       body,
     });
@@ -31,7 +68,6 @@ export async function middleware(request: NextRequest) {
     console.log("[Middleware] API Response Status:", apiResponse.status);
 
     const responseText = await apiResponse.text();
-    console.log("[Middleware] API Response:", responseText.substring(0, 200));
 
     let responseData;
     try {
@@ -45,9 +81,6 @@ export async function middleware(request: NextRequest) {
     });
 
     const setCookieHeaders = apiResponse.headers.getSetCookie();
-    console.log("[Middleware] Set-Cookie headers:", setCookieHeaders.length);
-
-    const frontendHost = request.headers.get("host") || "localhost:3000";
 
     setCookieHeaders.forEach((cookie) => {
       let fixedCookie = cookie
@@ -60,10 +93,6 @@ export async function middleware(request: NextRequest) {
         fixedCookie = fixedCookie.replace(/SameSite=none/gi, "SameSite=Lax");
       }
 
-      console.log(
-        "[Middleware] Setting cookie:",
-        fixedCookie.substring(0, 100),
-      );
       newResponse.headers.append("Set-Cookie", fixedCookie);
     });
 

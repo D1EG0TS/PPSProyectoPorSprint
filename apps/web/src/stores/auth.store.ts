@@ -13,7 +13,7 @@ interface User {
     slug: string;
     level: number;
   };
-  roleLevel: number;
+  roleLevel?: number;
   permissions: string[];
 }
 

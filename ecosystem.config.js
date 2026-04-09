@@ -37,6 +37,12 @@ module.exports = {
         DATABASE_URL:
           "postgresql://exproof_admin:exproof_dev_password@localhost:5432/exproof_db",
         REDIS_URL: "redis://localhost:6379",
+        JWT_SECRET:
+          "lPCPUsMS3cpBpoaTO3qkKNRjR/bUUbP8ej0bIhpPBYwGjIcOIalP1/tjgLxPEGGErig+QXvPInF/PQOfcEtC3w==",
+        RESEND_API_KEY: "re_VHMbHn3Y_9hvNKgqcfS4iAgxizdDV7n3E",
+        EMAIL_FROM: "ExProof <noreply@exprooftecmx.com>",
+        APP_URL: "http://localhost:3000",
+        API_PORT: "3001",
         PATH: "/home/diegoterrazas/.nvm/versions/node/v24.14.1/bin:/home/diegoterrazas/.local/share/pnpm:/home/diegoterrazas/.local/bin:/usr/local/bin:/usr/bin:/bin",
       },
     },

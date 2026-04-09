@@ -15,7 +15,8 @@ export function Sidebar() {
   const { user } = useAuthStore();
 
   const permissions = user?.permissions || [];
-  const roleLevel = user?.roleLevel;
+  const roleLevel = user?.roleLevel ?? user?.role?.level;
+
   const filteredMenu = useMemo(
     () => filterMenuByPermissions(menuConfig, permissions, roleLevel),
     [permissions, roleLevel],

@@ -4,20 +4,28 @@ import {
   getRoleHandler,
   updateRoleHandler,
 } from "./controller";
-import { requirePermission, requireMinLevel } from "../../plugins/auth";
+import {
+  authenticateUser,
+  requirePermission,
+  requireMinLevel,
+} from "../../plugins/auth";
 
 export async function roleRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/",
-    { preHandler: [requirePermission("users:read")] },
+    { preHandler: [authenticateUser, requirePermission("users:read")] },
     listRolesHandler,
   );
 
   fastify.get(
     "/:id",
-    { preHandler: [requirePermission("users:read")] },
+    { preHandler: [authenticateUser, requirePermission("users:read")] },
     getRoleHandler,
   );
 
-  fastify.put("/:id", { preHandler: [requireMinLevel(1)] }, updateRoleHandler);
+  fastify.put(
+    "/:id",
+    { preHandler: [authenticateUser, requireMinLevel(1)] },
+    updateRoleHandler,
+  );
 }

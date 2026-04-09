@@ -37,7 +37,8 @@ export default function RolesPage() {
   const [loading, setLoading] = useState(true);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
 
-  const canManageRoles = (user?.roleLevel ?? 999) === 1;
+  const userRoleLevel = user?.role?.level ?? 999;
+  const isSuperAdmin = userRoleLevel === 1;
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -151,7 +152,7 @@ export default function RolesPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Permisos - {selectedRole.name}</CardTitle>
-              {canManageRoles && (
+              {isSuperAdmin && (
                 <Button
                   size="sm"
                   onClick={() => router.push(`/users/roles/${selectedRole.id}`)}
