@@ -265,8 +265,17 @@ export const inventoryApi = {
     api.post("/inventory/warehouse-locations", data, token),
   updateLocation: (id: string, data: unknown, token: string) =>
     api.put(`/inventory/warehouse-locations/${id}`, data, token),
-  deleteLocation: (id: string, token: string) =>
-    api.delete(`/inventory/warehouse-locations/${id}`, token),
+  deleteLocation: (
+    id: string,
+    token: string,
+    options?: { cascade?: boolean; confirm?: boolean },
+  ) => {
+    const params = new URLSearchParams();
+    if (options?.cascade) params.set("cascade", "true");
+    if (options?.confirm) params.set("confirm", "true");
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return api.delete(`/inventory/warehouse-locations/${id}${query}`, token);
+  },
   // Warehouse Aisles (Pasillos)
   getAisles: (params?: Record<string, string>, token?: string) => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
@@ -276,8 +285,17 @@ export const inventoryApi = {
     api.post("/inventory/warehouse-aisles", data, token),
   updateAisle: (id: string, data: unknown, token: string) =>
     api.put(`/inventory/warehouse-aisles/${id}`, data, token),
-  deleteAisle: (id: string, token: string) =>
-    api.delete(`/inventory/warehouse-aisles/${id}`, token),
+  deleteAisle: (
+    id: string,
+    token: string,
+    options?: { cascade?: boolean; confirm?: boolean },
+  ) => {
+    const params = new URLSearchParams();
+    if (options?.cascade) params.set("cascade", "true");
+    if (options?.confirm) params.set("confirm", "true");
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return api.delete(`/inventory/warehouse-aisles/${id}${query}`, token);
+  },
   // Warehouse Racks
   getRacks: (params?: Record<string, string>, token?: string) => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
@@ -287,8 +305,17 @@ export const inventoryApi = {
     api.post("/inventory/warehouse-racks", data, token),
   updateRack: (id: string, data: unknown, token: string) =>
     api.put(`/inventory/warehouse-racks/${id}`, data, token),
-  deleteRack: (id: string, token: string) =>
-    api.delete(`/inventory/warehouse-racks/${id}`, token),
+  deleteRack: (
+    id: string,
+    token: string,
+    options?: { cascade?: boolean; confirm?: boolean },
+  ) => {
+    const params = new URLSearchParams();
+    if (options?.cascade) params.set("cascade", "true");
+    if (options?.confirm) params.set("confirm", "true");
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return api.delete(`/inventory/warehouse-racks/${id}${query}`, token);
+  },
   // Warehouse Rows (Filas)
   getRows: (params?: Record<string, string>, token?: string) => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
@@ -298,8 +325,17 @@ export const inventoryApi = {
     api.post("/inventory/warehouse-rows", data, token),
   updateRow: (id: string, data: unknown, token: string) =>
     api.put(`/inventory/warehouse-rows/${id}`, data, token),
-  deleteRow: (id: string, token: string) =>
-    api.delete(`/inventory/warehouse-rows/${id}`, token),
+  deleteRow: (
+    id: string,
+    token: string,
+    options?: { cascade?: boolean; confirm?: boolean },
+  ) => {
+    const params = new URLSearchParams();
+    if (options?.cascade) params.set("cascade", "true");
+    if (options?.confirm) params.set("confirm", "true");
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return api.delete(`/inventory/warehouse-rows/${id}${query}`, token);
+  },
   // Warehouse Containers
   getContainers: (params?: Record<string, string>, token?: string) => {
     const query = params ? `?${new URLSearchParams(params)}` : "";

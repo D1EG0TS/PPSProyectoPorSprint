@@ -1,4 +1,5 @@
 import { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
   listInventoryItemsHandler,
   getInventoryItemHandler,
@@ -208,7 +209,9 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/warehouse-locations/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    {
+      preHandler: [authenticateUser, requirePermission("inventory:delete")],
+    },
     deleteWarehouseLocationHandler,
   );
 
@@ -233,7 +236,10 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/warehouse-aisles/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    {
+      preHandler: [authenticateUser, requirePermission("inventory:delete")],
+      schema: false,
+    },
     deleteWarehouseAisleHandler,
   );
 
@@ -258,7 +264,10 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/warehouse-racks/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    {
+      preHandler: [authenticateUser, requirePermission("inventory:delete")],
+      schema: false,
+    },
     deleteWarehouseRackHandler,
   );
 
@@ -283,7 +292,10 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/warehouse-rows/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    {
+      preHandler: [authenticateUser, requirePermission("inventory:delete")],
+      schema: false,
+    },
     deleteWarehouseRowHandler,
   );
 
@@ -314,7 +326,10 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/warehouse-containers/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    {
+      preHandler: [authenticateUser, requirePermission("inventory:delete")],
+      schema: false,
+    },
     deleteWarehouseContainerHandler,
   );
 

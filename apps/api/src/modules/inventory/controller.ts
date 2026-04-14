@@ -1252,8 +1252,73 @@ export async function deleteWarehouseLocationHandler(
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
+  const query = request.query as Record<string, string>;
+  const cascade = query?.cascade;
+  const confirm = query?.confirm;
 
-  // Soft delete
+  request.log.info({ id, cascade, confirm, query }, "[DELETE LOCATION]");
+
+  const location = await prisma.warehouseLocation.findUnique({ where: { id } });
+  if (!location || !location.isActive) {
+    request.log.warn(
+      { id },
+      "[DELETE LOCATION] Location not found or already deleted",
+    );
+    return reply.status(404).send({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "Almacén no encontrado o ya eliminado",
+      },
+    });
+  }
+
+  const allAisles = await prisma.warehouseAisle.findMany({
+    where: { locationId: id },
+    select: { id: true, isActive: true, name: true, code: true },
+  });
+  const aisles = allAisles.filter((a) => a.isActive);
+
+  request.log.info(
+    { aislesFound: aisles.length, allAisles: allAisles.length },
+    "[DELETE LOCATION] Found aisles",
+  );
+
+  if (aisles.length > 0) {
+    if (cascade === "true" && confirm === "true") {
+      await prisma.$transaction([
+        ...aisles.map((aisle) =>
+          prisma.warehouseAisle.update({
+            where: { id: aisle.id },
+            data: { isActive: false },
+          }),
+        ),
+      ]);
+
+      await prisma.warehouseLocation.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      return reply.send({
+        success: true,
+        data: {
+          message: `Almacén y ${aisles.length} pasillo(s) eliminado(s) en cascada`,
+          cascadeDeleted: { aisles: aisles.length },
+        },
+      });
+    }
+
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "HAS_CHILDREN",
+        message: `No se puede eliminar: tiene ${aisles.length} pasillo(s) activo(s)`,
+        details: { aisles },
+      },
+    });
+  }
+
   await prisma.warehouseLocation.update({
     where: { id },
     data: { isActive: false },
@@ -1304,7 +1369,6 @@ export async function createWarehouseAisleHandler(
     locationId: string;
     name: string;
     code: string;
-    coordinateX?: number;
     description?: string;
   };
 
@@ -1331,7 +1395,6 @@ export async function updateWarehouseAisleHandler(
   const { id } = request.params as { id: string };
   const data = request.body as {
     name?: string;
-    coordinateX?: number;
     description?: string;
   };
 
@@ -1348,6 +1411,50 @@ export async function deleteWarehouseAisleHandler(
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
+  const { cascade, confirm } = request.query as {
+    cascade?: string;
+    confirm?: string;
+  };
+
+  const racks = await prisma.warehouseRack.findMany({
+    where: { aisleId: id, isActive: true },
+    select: { id: true, name: true, code: true },
+  });
+
+  if (racks.length > 0) {
+    if (cascade === "true" && confirm === "true") {
+      await prisma.$transaction([
+        ...racks.map((rack) =>
+          prisma.warehouseRack.update({
+            where: { id: rack.id },
+            data: { isActive: false },
+          }),
+        ),
+      ]);
+
+      await prisma.warehouseAisle.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      return reply.send({
+        success: true,
+        data: {
+          message: `Pasillo y ${racks.length} rack(s) eliminado(s) en cascada`,
+          cascadeDeleted: { racks: racks.length },
+        },
+      });
+    }
+
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "HAS_CHILDREN",
+        message: `No se puede eliminar: tiene ${racks.length} rack(s) activo(s)`,
+        details: { racks },
+      },
+    });
+  }
 
   await prisma.warehouseAisle.update({
     where: { id },
@@ -1392,7 +1499,6 @@ export async function createWarehouseRackHandler(
     aisleId: string;
     name: string;
     code: string;
-    coordinateY?: number;
     description?: string;
   };
 
@@ -1419,7 +1525,6 @@ export async function updateWarehouseRackHandler(
   const { id } = request.params as { id: string };
   const data = request.body as {
     name?: string;
-    coordinateY?: number;
     description?: string;
   };
 
@@ -1436,6 +1541,50 @@ export async function deleteWarehouseRackHandler(
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
+  const { cascade, confirm } = request.query as {
+    cascade?: string;
+    confirm?: string;
+  };
+
+  const rows = await prisma.warehouseRow.findMany({
+    where: { rackId: id, isActive: true },
+    select: { id: true, name: true, code: true },
+  });
+
+  if (rows.length > 0) {
+    if (cascade === "true" && confirm === "true") {
+      await prisma.$transaction([
+        ...rows.map((row) =>
+          prisma.warehouseRow.update({
+            where: { id: row.id },
+            data: { isActive: false },
+          }),
+        ),
+      ]);
+
+      await prisma.warehouseRack.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      return reply.send({
+        success: true,
+        data: {
+          message: `Rack y ${rows.length} fila(s) eliminada(s) en cascada`,
+          cascadeDeleted: { rows: rows.length },
+        },
+      });
+    }
+
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "HAS_CHILDREN",
+        message: `No se puede eliminar: tiene ${rows.length} fila(s) activa(s)`,
+        details: { rows },
+      },
+    });
+  }
 
   await prisma.warehouseRack.update({
     where: { id },
@@ -1475,7 +1624,6 @@ export async function createWarehouseRowHandler(
     rackId: string;
     name: string;
     code: string;
-    coordinateZ?: number;
     description?: string;
   };
 
@@ -1502,7 +1650,6 @@ export async function updateWarehouseRowHandler(
   const { id } = request.params as { id: string };
   const data = request.body as {
     name?: string;
-    coordinateZ?: number;
     description?: string;
   };
 
@@ -1519,6 +1666,50 @@ export async function deleteWarehouseRowHandler(
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
+  const { cascade, confirm } = request.query as {
+    cascade?: string;
+    confirm?: string;
+  };
+
+  const containers = await prisma.warehouseContainer.findMany({
+    where: { rowId: id, isActive: true },
+    select: { id: true, name: true, code: true },
+  });
+
+  if (containers.length > 0) {
+    if (cascade === "true" && confirm === "true") {
+      await prisma.$transaction([
+        ...containers.map((container) =>
+          prisma.warehouseContainer.update({
+            where: { id: container.id },
+            data: { isActive: false },
+          }),
+        ),
+      ]);
+
+      await prisma.warehouseRow.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      return reply.send({
+        success: true,
+        data: {
+          message: `Fila y ${containers.length} contenedor(es) eliminado(s) en cascada`,
+          cascadeDeleted: { containers: containers.length },
+        },
+      });
+    }
+
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "HAS_CHILDREN",
+        message: `No se puede eliminar: tiene ${containers.length} contenedor(es) activo(s)`,
+        details: { containers },
+      },
+    });
+  }
 
   await prisma.warehouseRow.update({
     where: { id },
@@ -1641,6 +1832,23 @@ export async function deleteWarehouseContainerHandler(
   reply: FastifyReply,
 ) {
   const { id } = request.params as { id: string };
+
+  const stocks = await prisma.itemLocationStock.findMany({
+    where: { containerId: id },
+  });
+
+  const stocksWithQuantity = stocks.filter((s) => s.quantity > 0);
+
+  if (stocksWithQuantity.length > 0) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "HAS_STOCK",
+        message: `No se puede eliminar: tiene ${stocksWithQuantity.length} item(s) con stock`,
+        details: { stocks: stocksWithQuantity.length },
+      },
+    });
+  }
 
   await prisma.warehouseContainer.update({
     where: { id },

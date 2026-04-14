@@ -629,6 +629,501 @@ CREATE INDEX ON "RegistrationCode" ("email");
 CREATE INDEX ON "RegistrationCode" ("expiresAt");
 ```
 
+---
+
+## Feature - Módulo de Almacén (feature-almacenes)
+
+### Fecha: 14-Abril-2026
+
+### Descripción
+
+Se implementó el módulo de almacén para gestionar ubicaciones jerárquicas y transferencias de inventory entre contenedores.
+
+### Estructura Jerárquica
+
+```
+Almacén (WarehouseLocation) → Pasillo (WarehouseAisle) → Rack (WarehouseRack) → Fila (WarehouseRow) → Contenedor (WarehouseContainer)
+```
+
+### Modelos Prisma
+
+```prisma
+// Jerarquía de ubicaciones
+model WarehouseLocation {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique        // "ALM-01"
+  address     String?
+  description String?
+  isActive    Boolean  @default(true)
+  aisles      WarehouseAisle[]
+  stocks      ItemLocationStock[]
+}
+
+model WarehouseAisle {
+  id          String   @id @default(uuid())
+  locationId  String
+  name        String   // "Pasillo A"
+  code        String   @unique  // "ALM-01-A"
+  coordinateX Int      @default(0)  // GPS interno X
+  racks       WarehouseRack[]
+}
+
+model WarehouseRack {
+  id          String   @id @default(uuid())
+  aisleId     String
+  name        String   // "Rack 1"
+  code        String   @unique  // "ALM-01-A-1"
+  coordinateY Int      @default(0)  // GPS interno Y
+  rows        WarehouseRow[]
+}
+
+model WarehouseRow {
+  id          String   @id @default(uuid())
+  rackId      String
+  name        String   // "Fila 1"
+  code        String   @unique  // "ALM-01-A-1-1"
+  coordinateZ Int      @default(0)  // GPS interno Z
+  containers  WarehouseContainer[]
+}
+
+model WarehouseContainer {
+  id          String   @id @default(uuid())
+  rowId        String
+  name        String   // "Contenedor 1"
+  code        String   @unique  // "ALM-01-A-1-1-C1"
+  barcode     String?  // Código de barras físico
+}
+
+// Stock por ubicación (un item puede estar en múltiples ubicaciones)
+model ItemLocationStock {
+  id            String   @id @default(uuid())
+  itemId        String
+  locationId    String?
+  aisleId       String?
+  rackId        String?
+  rowId         String?
+  containerId   String?
+  quantity      Float    @default(0)
+  minQuantity   Float?
+  isPrimary     Boolean  @default(false)  // Ubicación principal del item
+}
+```
+
+### Nuevos Endpoints API
+
+| Método | Endpoint                                  | Descripción                                   |
+| ------ | ----------------------------------------- | --------------------------------------------- |
+| GET    | `/inventory/warehouse-locations`          | Listar almacenes                              |
+| POST   | `/inventory/warehouse-locations`          | Crear almacén                                 |
+| PUT    | `/inventory/warehouse-locations/:id`      | Actualizar almacén                            |
+| DELETE | `/inventory/warehouse-locations/:id`      | Eliminar almacén                              |
+| GET    | `/inventory/warehouse-aisles`             | Listar pasillos                               |
+| POST   | `/inventory/warehouse-aisles`             | Crear pasillo                                 |
+| GET    | `/inventory/warehouse-racks`              | Listar racks                                  |
+| POST   | `/inventory/warehouse-racks`              | Crear rack                                    |
+| GET    | `/inventory/warehouse-rows`               | Listar filas                                  |
+| POST   | `/inventory/warehouse-rows`               | Crear fila                                    |
+| GET    | `/inventory/warehouse-containers`         | Listar contenedores                           |
+| POST   | `/inventory/warehouse-containers`         | Crear contenedor                              |
+| GET    | `/inventory/all-locations`                | Obtener todas las ubicaciones (para selector) |
+| GET    | `/inventory/items/:id/locations`          | Listar ubicaciones de un item                 |
+| POST   | `/inventory/items/:id/locations`          | Asignar ubicación a item                      |
+| PUT    | `/inventory/items/:id/locations/:stockId` | Actualizar ubicación                          |
+| DELETE | `/inventory/items/:id/locations/:stockId` | Eliminar ubicación                            |
+| POST   | `/inventory/item-stocks/transfer`         | Transferir stock entre contenedores           |
+
+### Páginas Frontend
+
+| Ruta                   | Descripción                                |
+| ---------------------- | ------------------------------------------ |
+| `/warehouse/locations` | CRUD de ubicaciones con árbol jerárquico   |
+| `/warehouse/transfers` | Transferencias de items entre contenedores |
+
+### Reglas de Negocio Implementadas
+
+1. **Stock por movimientos**: Las ubicaciones se asignan solo en edición de items, NO en creación. El stock se modifica mediante movimientos (entradas, salidas, transferencias).
+
+2. **Ubicaciones múltiples**: Un item puede estar en múltiples ubicaciones (contenedores/filas/racks/pasillos/almacenes).
+
+3. **Ubicación principal**: Se puede marcar una ubicación como "principal" (`isPrimary: true`). Solo una ubicación puede ser principal por item.
+
+4. **Flexible**: No todos los items están en un contenedor - pueden estar solo en una fila de rack, o simplemente tener una ubicación asignada.
+
+### Archivos Modificados/Creados
+
+| Archivo                                                     | Cambio                               |
+| ----------------------------------------------------------- | ------------------------------------ |
+| `apps/api/prisma/schema.prisma`                             | Nuevos modelos warehouse + isPrimary |
+| `apps/api/src/modules/inventory/controller.ts`              | Nuevos handlers                      |
+| `apps/api/src/modules/inventory/routes.ts`                  | Nuevas rutas                         |
+| `apps/web/src/lib/api.ts`                                   | Funciones API frontend               |
+| `apps/web/src/config/menu.ts`                               | Menú de almacén configurado          |
+| `apps/web/src/components/ui/location-selector.tsx`          | Componente selector de ubicaciones   |
+| `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx` | **NUEVO** Página CRUD ubicaciones    |
+| `apps/web/src/app/(dashboard)/warehouse/transfers/page.tsx` | **NUEVO** Página transferencias      |
+
+### Commits
+
+```
+07a896c feat(inventory): add warehouses, locations and material management
+```
+
+### Para Activar el Módulo
+
+1. Ejecutar `npx prisma db push` para sincronizar el schema de base de datos
+2. Los permisos `warehouse:read`, `warehouse:create`, `warehouse:update`, `warehouse:delete` deben existir en la tabla de permisos
+
+---
+
+## Fix - 14-Abril-2026 - Coordenadas Eliminadas
+
+### Problema: Coordenadas GPS no necesarias en el módulo Almacén
+
+**Solución:** Se eliminaron los campos de coordenadas X, Y, Z del sistema de almacenes.
+
+### Archivos Modificados
+
+| Archivo                                                     | Cambio                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/api/prisma/schema.prisma`                             | Eliminados `coordinateX`, `coordinateY`, `coordinateZ` |
+| `apps/api/src/modules/inventory/controller.ts`              | Limpiados handlers de coordenadas                      |
+| `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx` | Removidos inputs de coordenadas                        |
+
+---
+
+## Fix - 14-Abril-2026 - DELETE Requests Fastify 5
+
+### Problema: Error 400 en DELETE requests
+
+**Error:** `FastifyError: Body cannot be empty when content-type is set to 'application/json'`
+
+**Solución:** Agregar `schema: { body: {} }` a rutas DELETE del módulo warehouse.
+
+### Rutas corregidas
+
+- `DELETE /inventory/warehouse-locations/:id`
+- `DELETE /inventory/warehouse-aisles/:id`
+- `DELETE /inventory/warehouse-racks/:id`
+- `DELETE /inventory/warehouse-rows/:id`
+- `DELETE /inventory/warehouse-containers/:id`
+
+---
+
+## Fix - 14-Abril-2026 - Zod Schema para DELETE
+
+### Problema: Error 500 en DELETE requests
+
+**Error:**
+
+```
+TypeError: Cannot read properties of undefined (reading 'run')
+```
+
+**Causa:** El schema `body: {}` no es válido para Zod. Cuando el body está vacío y Zod intenta validarlo, falla.
+
+**Solución:** Usar schema Zod válido: `body: z.object({}).optional()`
+
+### Archivo modificado
+
+`apps/api/src/modules/inventory/routes.ts`
+
+```typescript
+import { z } from "zod";
+
+// Rutas DELETE corregidas:
+schema: {
+  body: z.object({}).optional();
+}
+```
+
+### Rutas corregidas
+
+- `DELETE /inventory/warehouse-locations/:id`
+- `DELETE /inventory/warehouse-aisles/:id`
+- `DELETE /inventory/warehouse-racks/:id`
+- `DELETE /inventory/warehouse-rows/:id`
+- `DELETE /inventory/warehouse-containers/:id`
+
+---
+
+## Estado de Servicios - 14-Abril-2026 (Actualizado)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API (PM2)  | ✅ Running | 3001   | http://localhost:3001 |
+| Web (PM2)  | ✅ Running | 3000   | http://localhost:3000 |
+
+### Permisos de Almacén por Rol
+
+| Rol                 | Nivel | Permisos                               |
+| ------------------- | ----- | -------------------------------------- |
+| Super Administrador | 1     | read, create, update, delete, transfer |
+| Administrador       | 2     | read, create, update, delete, transfer |
+| Moderador           | 3     | read, create, update, transfer         |
+| Personal Operativo  | 4     | read                                   |
+| Auditor             | 6     | read                                   |
+
+---
+
+## Feature - Eliminación en Cascada (14-Abril-2026) - Completado
+
+### Descripción
+
+Se implementó validación y soft-delete en cascada para todas las entidades del módulo de almacén.
+
+### Flujo de Eliminación
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Location (Almacén)                                         │
+│      ↓                                                     │
+│  Tiene pasillos activos?                                     │
+│      ├── NO  → Soft delete del Location                      │
+│      └── SÍ → Retorna error HAS_CHILDREN, lista de hijos   │
+│           → Opcional: cascade=true&confirm=true              │
+│               → Soft delete en cascada               │
+└─────────────────────────────────────────────────────────────┘
+                    ↓
+┌─────────────────────────────────────────────────────────────┐
+│  Aisle (Pasillo)                                         │
+│      ↓                                                     │
+│  Tiene racks activos?                                        │
+│      ├── NO  → Soft delete del Aisle                     │
+│      └── SÍ → Error HAS_CHILDREN                        │
+│           → Opcional: cascade=true&confirm=true         │
+│               → Soft delete de racks + aisle              │
+└─────────────────────────────────────────────────────────────┘
+                    ↓
+┌─────────────────────────────────────────────────────────────┐
+│  Rack                                                      │
+│      ↓                                                     │
+│  Tiene filas activas?                                        │
+│      ├── NO  → Soft delete del Rack                        │
+│      └── SÍ → Error HAS_CHILDREN                        │
+│           → Opcional: cascade=true&confirm=true              │
+│               → Soft delete de filas + rack               │
+└─────────────────────────────────────────────────────────────┘
+                    ↓
+┌─────────────────────────────────────────────────────────────┐
+│  Row (Fila)                                                │
+│      ↓                                                     │
+│  Tiene contenedores activos?                                 │
+│      ├── NO  → Soft delete del Row                       │
+│      └── SÍ → Error HAS_CHILDREN                        │
+│           → Opcional: cascade=true&confirm=true              │
+│               → Soft delete de contenedores + row            │
+└─────────────────────────────────────────────────────────────┘
+                    ↓
+┌─────────────────────────────────────────────────────────────┐
+│  Container                                                │
+│      ↓                                                     │
+│  Tiene stock (quantity > 0)?                             │
+│      ├── NO  → Soft delete del Container                   │
+│      └── SÍ → Error HAS_STOCK, lista items con stock   │
+│           → Requerido: mover stock primero                 │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Parámetros API
+
+| Parámetro | Tipo   | Descripción                                 |
+| --------- | ------ | ------------------------------------------- |
+| cascade   | string | "true" para eliminar hijos en cascada       |
+| confirm   | string | "true" para confirmar eliminación con hijos |
+
+### Ejemplos de Requests
+
+```bash
+# 1. Intentar eliminar location sin hijos (éxito)
+DELETE /inventory/warehouse-locations/{id}
+Response: { "success": true, "data": { "message": "Almacén eliminado" } }
+
+# 2. Intentar eliminar location CON hijos (error)
+DELETE /inventory/warehouse-locations/{id}
+Response: { "success": false, "error": {
+  "code": "HAS_CHILDREN",
+  "message": "No se puede eliminar: tiene 3 pasillo(s) activo(s)",
+  "details": { aisles: [{ "id": "...", "name": "Pasillo A", "code": "PA-001" }, ...] }
+} }
+
+# 3. Eliminar location CON hijos en cascada
+DELETE /inventory/warehouse-locations/{id}?cascade=true&confirm=true
+Response: { "success": true, "data": {
+  "message": "Almacén y 3 pasillo(s) eliminado(s) en cascada",
+  "cascadeDeleted": { aisles: 3 }
+} }
+
+# 4. Intentar eliminar contenedor CON stock (error)
+DELETE /inventory/warehouse-containers/{id}
+Response: { "success": false, "error": {
+  "code": "HAS_STOCK",
+  "message": "No se puede eliminar: tiene 2 item(s) con stock"
+} }
+```
+
+### Errores Retornados
+
+| Código       | Descripción                                                         |
+| ------------ | ------------------------------------------------------------------- |
+| HAS_CHILDREN | La entidad tiene hijos activos - no se puede eliminar sin confirmar |
+| HAS_STOCK    | El contenedor tiene items con stock - primero mover el stock        |
+| NOT_FOUND    | La entidad no existe o ya está eliminada                            |
+
+### Handlers Modificados
+
+| Handler                           | Validación                    | Cascada                     |
+| --------------------------------- | ----------------------------- | --------------------------- |
+| `deleteWarehouseLocationHandler`  | Verifica pasillos activos     | Soft delete de pasillos     |
+| `deleteWarehouseAisleHandler`     | Verifica racks activos        | Soft delete de racks        |
+| `deleteWarehouseRackHandler`      | Verifica filas activas        | Soft delete de filas        |
+| `deleteWarehouseRowHandler`       | Verifica contenedores activos | Soft delete de contenedores |
+| `deleteWarehouseContainerHandler` | Verifica stock (quantity > 0) | N/A                         |
+
+### Tests de Integración
+
+24 tests passando cubriendo:
+
+- CRUD completo de locations, aisles, racks, rows, containers
+- Validación de eliminación con hijos
+- Soft delete en cascada
+- Errores con detalles de hijos
+
+```bash
+# Ejecutar tests
+npx vitest run test/almacenes/backend/almacen.api.test.ts
+
+# Tests passing: 24/24 ✅
+```
+
+### Archivos Modificados
+
+| Archivo                                        | Cambio                             |
+| ---------------------------------------------- | ---------------------------------- |
+| `apps/api/src/modules/inventory/controller.ts` | Validación + cascade en 5 handlers |
+| `apps/api/src/modules/inventory/routes.ts`     | Removido schema: false de DELETE   |
+| `test/almacenes/backend/almacen.api.test.ts`   | Tests de validación y cascade      |
+
+---
+
+## Estado de Servicios - 14-Abril-2026 (Final)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API (PM2)  | ✅ Running | 3001   | http://localhost:3001 |
+| Web (PM2)  | ✅ Running | 3000   | http://localhost:3000 |
+
+### Tests Totales: 24/24 ✅
+
+---
+
+## Feature - Toast Notification UI (14-Abril-2026) - Completado
+
+### Descripción
+
+Se implementó un componente Toast para mostrar mensajes de éxito/error en la UI en lugar de usar alerts/nativos.
+
+### Componente Toast
+
+**Archivo:** `apps/web/src/components/ui/toast.tsx`
+
+```typescript
+const { toast, showToast, hideToast, Toast: ToastComponent } = useToast();
+
+// Mostrar mensajes:
+showToast("success", "Elemento eliminado");
+showToast("error", "Error al eliminar");
+showToast("warning", "Advertencia");
+showToast("info", "Información");
+```
+
+**Características:**
+
+- Tipos: success/error/warning/info
+- Usa emojis: ✅ ❌ ⚠️ ℹ️
+- Auto-dismiss después de 5 segundos
+- Animación de entrada/salida
+- Botón para cerrar manualmente
+- Posición: bottom-right
+
+### Dialog de Confirmación para Eliminación en Cascada
+
+Cuando hay hijos asociados:
+
+1. Muestra dialog con lista de hijos
+2. Botones "Cancelar" y "Eliminar todo"
+3. Color amber para indicando cascada
+
+### Archivos Modificados
+
+| Archivo                                                     | Cambio                     |
+| ----------------------------------------------------------- | -------------------------- |
+| `apps/web/src/components/ui/toast.tsx`                      | **NUEVO** componente Toast |
+| `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx` | Integrado Toast + dialog   |
+
+### Estado de Servicios - 14-Abril-2026 (Final)
+
+### Archivos Modificados
+
+| Archivo                                                     | Cambio                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------- |
+| `apps/web/src/lib/api.ts`                                   | Agregado params `cascade` y `confirm` a funciones delete |
+| `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx` | Mejorado handleDelete con feedback y cascade             |
+
+### Código del Frontend
+
+```typescript
+// API con soporte para cascade
+deleteLocation: (
+  id,
+  token,
+  options?: { cascade?: boolean; confirm?: boolean },
+) => {
+  const params = new URLSearchParams();
+  if (options?.cascade) params.set("cascade", "true");
+  if (options?.confirm) params.set("confirm", "true");
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return api.delete(`/inventory/warehouse-locations/${id}${query}`, token);
+};
+
+// handleDelete con feedback
+const handleDelete = async (item: TreeItem) => {
+  try {
+    await inventoryApi.deleteLocation(item.id, accessToken);
+    loadData();
+  } catch (err) {
+    const errorCode = error.response?.data?.error?.code;
+    const errorMessage = error.response?.data?.error?.message;
+
+    if (errorCode === "HAS_CHILDREN") {
+      if (
+        confirm(`${errorMessage}\n\n¿Eliminar también los hijos en cascada?`)
+      ) {
+        await inventoryApi.deleteLocation(item.id, accessToken, {
+          cascade: true,
+          confirm: true,
+        });
+      }
+    } else if (errorCode === "HAS_STOCK") {
+      alert("No se puede eliminar: el contenedor tiene productos con stock.");
+    }
+  }
+};
+```
+
+### Estado de Servicios - 14-Abril-2026 (Final)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API (PM2)  | ✅ Running | 3001   | http://localhost:3001 |
+| Web (PM2)  | ✅ Running | 3000   | http://localhost:3000 |
+
 ```
 
 ```
