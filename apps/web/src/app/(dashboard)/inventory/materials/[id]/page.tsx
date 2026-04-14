@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icon } from "@/components/icons";
+import { LocationSelector } from "@/components/ui/location-selector";
 
 interface Category {
   id: string;
@@ -409,6 +410,20 @@ export default function EditMaterialPage() {
           </CardContent>
         </Card>
       </div>
+
+      {accessToken && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Ubicación en Almacén</CardTitle>
+            <CardDescription>
+              Gestiona las ubicaciones donde se almacena este material
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LocationSelector itemId={materialId} token={accessToken} />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

@@ -111,10 +111,19 @@ export default function MaterialsPage() {
           </p>
         </div>
         {userRoleLevel <= 2 && (
-          <Button onClick={() => router.push("/inventory/materials/new")}>
-            <Icon name="plus" className="mr-2 h-4 w-4" />
-            Nuevo Material
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => router.push("/inventory/materiales/configuracion")}
+            >
+              <Icon name="settings" className="mr-2 h-4 w-4" />
+              Configuración
+            </Button>
+            <Button onClick={() => router.push("/inventory/materials/new")}>
+              <Icon name="plus" className="mr-2 h-4 w-4" />
+              Nuevo Material
+            </Button>
+          </div>
         )}
       </div>
 

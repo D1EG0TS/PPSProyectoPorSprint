@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icon } from "@/components/icons";
+import { LocationSelector } from "@/components/ui/location-selector";
 
 interface Tool {
   id: string;
@@ -320,10 +321,6 @@ export default function ToolDetailPage() {
               {tool.barcode || "No definido"}
             </div>
             <div>
-              <span className="text-muted-foreground">Almacén:</span>{" "}
-              {tool.warehouse?.name || "No asignado"}
-            </div>
-            <div>
               <span className="text-muted-foreground">Precio compra:</span>{" "}
               {tool.purchasePrice ? `$${tool.purchasePrice}` : "No definido"}
             </div>
@@ -340,6 +337,20 @@ export default function ToolDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {accessToken && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Ubicación en Almacén</CardTitle>
+            <CardDescription>
+              Gestiona las ubicaciones donde se almacena este item
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LocationSelector itemId={toolId} token={accessToken} />
+          </CardContent>
+        </Card>
+      )}
 
       {showAssignForm && (
         <Card>

@@ -241,4 +241,103 @@ export const inventoryApi = {
       token,
     );
   },
+  // Categories
+  createCategory: (data: unknown, token: string) =>
+    api.post("/inventory/categories", data, token),
+  updateCategory: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/categories/${id}`, data, token),
+  deleteCategory: (id: string, token: string) =>
+    api.delete(`/inventory/categories/${id}`, token),
+  // Units
+  getUnits: (token?: string) => api.get("/inventory/units", token),
+  createUnit: (data: unknown, token: string) =>
+    api.post("/inventory/units", data, token),
+  updateUnit: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/units/${id}`, data, token),
+  deleteUnit: (id: string, token: string) =>
+    api.delete(`/inventory/units/${id}`, token),
+  // Warehouse Locations (Almacén)
+  getLocations: (token?: string) =>
+    api.get("/inventory/warehouse-locations", token),
+  getLocation: (id: string, token: string) =>
+    api.get(`/inventory/warehouse-locations/${id}`, token),
+  createLocation: (data: unknown, token: string) =>
+    api.post("/inventory/warehouse-locations", data, token),
+  updateLocation: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/warehouse-locations/${id}`, data, token),
+  deleteLocation: (id: string, token: string) =>
+    api.delete(`/inventory/warehouse-locations/${id}`, token),
+  // Warehouse Aisles (Pasillos)
+  getAisles: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/warehouse-aisles${query}`, token);
+  },
+  createAisle: (data: unknown, token: string) =>
+    api.post("/inventory/warehouse-aisles", data, token),
+  updateAisle: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/warehouse-aisles/${id}`, data, token),
+  deleteAisle: (id: string, token: string) =>
+    api.delete(`/inventory/warehouse-aisles/${id}`, token),
+  // Warehouse Racks
+  getRacks: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/warehouse-racks${query}`, token);
+  },
+  createRack: (data: unknown, token: string) =>
+    api.post("/inventory/warehouse-racks", data, token),
+  updateRack: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/warehouse-racks/${id}`, data, token),
+  deleteRack: (id: string, token: string) =>
+    api.delete(`/inventory/warehouse-racks/${id}`, token),
+  // Warehouse Rows (Filas)
+  getRows: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/warehouse-rows${query}`, token);
+  },
+  createRow: (data: unknown, token: string) =>
+    api.post("/inventory/warehouse-rows", data, token),
+  updateRow: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/warehouse-rows/${id}`, data, token),
+  deleteRow: (id: string, token: string) =>
+    api.delete(`/inventory/warehouse-rows/${id}`, token),
+  // Warehouse Containers
+  getContainers: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/warehouse-containers${query}`, token);
+  },
+  getContainer: (id: string, token: string) =>
+    api.get(`/inventory/warehouse-containers/${id}`, token),
+  createContainer: (data: unknown, token: string) =>
+    api.post("/inventory/warehouse-containers", data, token),
+  updateContainer: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/warehouse-containers/${id}`, data, token),
+  deleteContainer: (id: string, token: string) =>
+    api.delete(`/inventory/warehouse-containers/${id}`, token),
+  // Item Location Stocks
+  getItemStocks: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/inventory/item-stocks${query}`, token);
+  },
+  addItemStock: (data: unknown, token: string) =>
+    api.post("/inventory/item-stocks", data, token),
+  updateItemStock: (id: string, data: unknown, token: string) =>
+    api.put(`/inventory/item-stocks/${id}`, data, token),
+  deleteItemStock: (id: string, token: string) =>
+    api.delete(`/inventory/item-stocks/${id}`, token),
+  transferItemStock: (data: unknown, token: string) =>
+    api.post("/inventory/item-stocks/transfer", data, token),
+  getItemLocations: (itemId: string, token: string) =>
+    api.get(`/inventory/items/${itemId}/locations`, token),
+  assignItemLocation: (itemId: string, data: unknown, token: string) =>
+    api.post(`/inventory/items/${itemId}/locations`, data, token),
+  updateItemLocation: (
+    itemId: string,
+    stockId: string,
+    data: unknown,
+    token: string,
+  ) => api.put(`/inventory/items/${itemId}/locations/${stockId}`, data, token),
+  removeItemLocation: (itemId: string, stockId: string, token: string) =>
+    api.delete(`/inventory/items/${itemId}/locations/${stockId}`, token),
+  getAllLocations: (token: string) =>
+    api.get("/inventory/all-locations", token),
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth.store";
 import { inventoryApi } from "@/lib/api";
@@ -21,6 +21,8 @@ interface Category {
   name: string;
   slug: string;
   type: string;
+  parentId?: string;
+  children?: Category[];
 }
 
 interface Warehouse {
@@ -29,36 +31,25 @@ interface Warehouse {
   code: string;
 }
 
-const MATERIAL_TYPES = [
-  { value: "material", label: "Material" },
-  { value: "tool", label: "Herramienta" },
-  { value: "measurement", label: "Equipo de Medición" },
-  { value: "epp", label: "EPP" },
-  { value: "it", label: "Activo Informático" },
-];
-
-const UNITS = [
-  { value: "pza", label: "Pieza" },
-  { value: "kg", label: "Kilogramo" },
-  { value: "m", label: "Metro" },
-  { value: "kg", label: "Kilogramo" },
-  { value: "l", label: "Litro" },
-  { value: "gal", label: "Galón" },
-  { value: "par", label: "Par" },
-  { value: "jgo", label: "Juego" },
-  { value: "caja", label: "Caja" },
-  { value: "rollo", label: "Rollo" },
-  { value: "pack", label: "Pack" },
-];
+interface Unit {
+  id: string;
+  name: string;
+  abbreviation: string;
+}
 
 export default function NewMaterialPage() {
   const router = useRouter();
   const { user, accessToken, isAuthenticated } = useAuthStore();
   const [categories, setCategories] = useState<Category[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -67,7 +58,7 @@ export default function NewMaterialPage() {
     description: "",
     categoryId: "",
     type: "material",
-    unit: "pza",
+    unit: "",
     unitEquivalence: "",
     minStock: 0,
     maxStock: "",
@@ -76,6 +67,7 @@ export default function NewMaterialPage() {
     warehouseId: "",
     location: "",
     requiresTracking: false,
+    imageUrl: "",
   });
 
   const userRoleLevel = user?.role?.level ?? 999;
@@ -101,16 +93,20 @@ export default function NewMaterialPage() {
     if (!accessToken) return;
 
     try {
-      const [catRes, whRes] = (await Promise.all([
+      const [catRes, whRes, unitRes] = (await Promise.all([
         inventoryApi.getCategories(accessToken),
         inventoryApi.getWarehouses(accessToken),
+        inventoryApi.getUnits(accessToken),
       ])) as [
         { success: boolean; data: Category[] },
         { success: boolean; data: Warehouse[] },
+        { success: boolean; data: Unit[] },
       ];
 
       if (catRes.success) {
-        const cats = catRes.data.filter((c: Category) => c.type === "material");
+        const cats = catRes.data.filter(
+          (c: Category) => c.type === "material" && !c.parentId,
+        );
         setCategories(cats);
         if (cats.length > 0) {
           setFormData((prev) => ({ ...prev, categoryId: cats[0].id }));
@@ -122,10 +118,44 @@ export default function NewMaterialPage() {
           setFormData((prev) => ({ ...prev, warehouseId: whRes.data[0].id }));
         }
       }
+      if (unitRes.success && unitRes.data.length > 0) {
+        setUnits(unitRes.data);
+        const defaultUnit = unitRes.data.find(
+          (u: Unit) => u.abbreviation === "pza",
+        );
+        if (defaultUnit) {
+          setFormData((prev) => ({ ...prev, unit: defaultUnit.abbreviation }));
+        } else {
+          setFormData((prev) => ({
+            ...prev,
+            unit: unitRes.data[0].abbreviation,
+          }));
+        }
+      }
     } catch (err) {
       console.error("Error loading data:", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        setError("Por favor selecciona un archivo de imagen válido");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setError("La imagen no debe exceder 5MB");
+        return;
+      }
+      setSelectedImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -143,37 +173,54 @@ export default function NewMaterialPage() {
     setSaving(true);
 
     try {
-      const payload = {
-        ...formData,
-        unitEquivalence: formData.unitEquivalence
-          ? parseFloat(formData.unitEquivalence.toString())
-          : undefined,
-        minStock: parseFloat(formData.minStock.toString()) || 0,
-        maxStock: formData.maxStock
-          ? parseFloat(formData.maxStock.toString())
-          : undefined,
-        purchasePrice: formData.purchasePrice
-          ? parseFloat(formData.purchasePrice.toString())
-          : undefined,
-        salePrice: formData.salePrice
-          ? parseFloat(formData.salePrice.toString())
-          : undefined,
-      };
+      let finalImageUrl = formData.imageUrl;
 
-      const response = (await inventoryApi.create(payload, accessToken)) as {
-        success: boolean;
-        message?: string;
-        error?: { message: string };
-      };
+      if (selectedImage) {
+        const itemRes = (await inventoryApi.create(
+          { ...formData, imageUrl: "" },
+          accessToken,
+        )) as { success: boolean; data?: { id: string } };
 
-      if (response.success) {
-        router.push("/inventory/materials");
+        if (!itemRes.success) {
+          throw new Error("Error al crear el material");
+        }
+
+        const itemId = itemRes.data?.id;
+        if (itemId) {
+          setUploadingImage(true);
+          const uploadRes = await inventoryApi.uploadFile(
+            itemId,
+            selectedImage,
+            "image",
+            undefined,
+            accessToken,
+          );
+          if (uploadRes.success) {
+            finalImageUrl = uploadRes.data?.url || "";
+          }
+        }
+      }
+
+      if (!selectedImage) {
+        const response = (await inventoryApi.create(formData, accessToken)) as {
+          success: boolean;
+          message?: string;
+          error?: { message: string };
+        };
+
+        if (response.success) {
+          router.push("/inventory/materials");
+        } else {
+          setError(
+            response.message ||
+              response.error?.message ||
+              "Error al crear el material",
+          );
+          setSaving(false);
+          return;
+        }
       } else {
-        setError(
-          response.message ||
-            response.error?.message ||
-            "Error al crear el material",
-        );
+        router.push("/inventory/materials");
       }
     } catch (err: unknown) {
       const errorMessage =
@@ -181,6 +228,7 @@ export default function NewMaterialPage() {
       setError(errorMessage);
     } finally {
       setSaving(false);
+      setUploadingImage(false);
     }
   };
 
@@ -243,7 +291,7 @@ export default function NewMaterialPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="barcode">Código de Barras</Label>
                 <Input
@@ -256,24 +304,7 @@ export default function NewMaterialPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="type">Tipo</Label>
-                <select
-                  id="type"
-                  className="w-full border rounded-md px-3 py-2 bg-background"
-                  value={formData.type}
-                  onChange={(e) =>
-                    setFormData({ ...formData, type: e.target.value })
-                  }
-                >
-                  {MATERIAL_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="unit">Unidad</Label>
+                <Label htmlFor="unit">Unidad de Medida</Label>
                 <select
                   id="unit"
                   className="w-full border rounded-md px-3 py-2 bg-background"
@@ -282,9 +313,10 @@ export default function NewMaterialPage() {
                     setFormData({ ...formData, unit: e.target.value })
                   }
                 >
-                  {UNITS.map((u) => (
-                    <option key={u.value} value={u.value}>
-                      {u.label}
+                  <option value="">Seleccionar unidad</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.abbreviation}>
+                      {u.name} ({u.abbreviation})
                     </option>
                   ))}
                 </select>
@@ -342,6 +374,61 @@ export default function NewMaterialPage() {
                 }
                 placeholder="Descripción detallada del material..."
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Imagen del Material</Label>
+              <div className="flex items-center gap-4">
+                <div className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-primary transition-colors relative">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageSelect}
+                    className="hidden"
+                  />
+                  {imagePreview ? (
+                    <img
+                      src={imagePreview}
+                      alt="Preview"
+                      className="max-h-40 mx-auto rounded"
+                    />
+                  ) : (
+                    <div
+                      className="py-8"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Icon
+                        name="image"
+                        className="mx-auto h-8 w-8 text-muted-foreground mb-2"
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        Clic para seleccionar imagen
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        JPG, PNG o WebP (max 5MB)
+                      </p>
+                    </div>
+                  )}
+                </div>
+                {imagePreview && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedImage(null);
+                      setImagePreview(null);
+                      if (fileInputRef.current) {
+                        fileInputRef.current.value = "";
+                      }
+                    }}
+                  >
+                    <Icon name="trash-2" className="mr-2 h-4 w-4" />
+                    Eliminar
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -442,11 +529,11 @@ export default function NewMaterialPage() {
             )}
 
             <div className="flex gap-2">
-              <Button type="submit" disabled={saving}>
-                {saving ? (
+              <Button type="submit" disabled={saving || uploadingImage}>
+                {saving || uploadingImage ? (
                   <>
                     <Icon name="loader" className="mr-2 h-4 w-4 animate-spin" />
-                    Guardando...
+                    {uploadingImage ? "Subiendo imagen..." : "Guardando..."}
                   </>
                 ) : (
                   <>

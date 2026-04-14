@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
+import { LocationSelector } from "@/components/ui/location-selector";
 
 interface EPPItem {
   id: string;
@@ -201,6 +202,20 @@ export default function EPPDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {accessToken && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Ubicación en Almacén</CardTitle>
+            <CardDescription>
+              Gestiona las ubicaciones donde se almacena este EPP
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LocationSelector itemId={itemId} token={accessToken} />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

@@ -31,6 +31,14 @@ export const menuConfig: MenuItem[] = [
         requiredPermissions: ["inventory:read"],
       },
       {
+        id: "inventory-config",
+        label: "Configuración",
+        icon: "settings",
+        route: "/inventory/materiales/configuracion",
+        requiredPermissions: ["inventory:create"],
+        requiredLevel: 2,
+      },
+      {
         id: "inventory-tools",
         label: "Herramientas",
         icon: "wrench",

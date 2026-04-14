@@ -237,15 +237,14 @@ model InventoryItem {
   description   String?
   categoryId    String
   type          String   // "material", "tool", "measurement", "epp", "it"
-  unit          String
+  unit          String   // abreviatura de unidad (ej: "pza", "kg")
+  unitId        String?  // opcional: referencia a InventoryUnit
   unitEquivalence Float?
   currentStock  Float    @default(0)
   minStock      Float    @default(0)
   maxStock      Float?
   purchasePrice Decimal? @db.Decimal(10, 2)
   salePrice     Decimal? @db.Decimal(10, 2)
-  warehouseId   String?
-  location      String?
   isActive      Boolean  @default(true)
   requiresTracking Boolean @default(false)
   
@@ -264,12 +263,13 @@ model InventoryItem {
   updatedBy    String?
 
   category     InventoryCategory @relation(fields: [categoryId], references: [id])
-  warehouse    InventoryWarehouse? @relation(fields: [warehouseId], references: [id])
+  unitRef      InventoryUnit?    @relation(fields: [unitId], references: [id])
   movements    InventoryMovement[]
   adjustments  InventoryAdjustment[]
+  stocks       ItemLocationStock[]
 
   @@index([categoryId])
-  @@index([warehouseId])
+  @@index([unitId])
   @@index([sku])
   @@index([type])
   @@index([isActive, deletedAt])
@@ -286,7 +286,6 @@ model InventoryWarehouse {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  items       InventoryItem[]
   outgoingMovements InventoryMovement[] @relation("MovementFromWarehouse")
   incomingMovements InventoryMovement[] @relation("MovementToWarehouse")
 
@@ -338,4 +337,148 @@ model InventoryAdjustment {
   @@index([itemId])
   @@index([type])
   @@index([createdAt])
+}
+
+// ============================================================================
+// INVENTORY UNITS (Unidades de Medida)
+// ============================================================================
+
+model InventoryUnit {
+  id          String   @id @default(uuid())
+  name        String
+  abbreviation String  @unique
+  type        String   // "count", "weight", "length", "volume"
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       InventoryItem[]
+
+  @@index([type])
+  @@index([abbreviation])
+}
+
+// ============================================================================
+// WAREHOUSE - Almacén > Pasillo > Rack > Fila > Contenedor
+// ============================================================================
+
+model WarehouseLocation {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique // "ALM-01"
+  address     String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  aisles      WarehouseAisle[]
+  stocks      ItemLocationStock[]
+
+  @@index([code])
+}
+
+model WarehouseAisle {
+  id              String   @id @default(uuid())
+  locationId      String
+  name            String   // "Pasillo A"
+  code            String   @unique // "ALM-01-A"
+  coordinateX     Int      @default(0) // GPS interno X
+  description     String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  location        WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  racks           WarehouseRack[]
+  stocks          ItemLocationStock[]
+
+  @@index([locationId])
+}
+
+model WarehouseRack {
+  id              String   @id @default(uuid())
+  aisleId         String
+  name            String   // "Rack 1"
+  code            String   @unique // "ALM-01-A-1"
+  coordinateY     Int      @default(0) // GPS interno Y
+  description     String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  aisle           WarehouseAisle @relation(fields: [aisleId], references: [id], onDelete: Cascade)
+  rows            WarehouseRow[]
+  stocks          ItemLocationStock[]
+
+  @@index([aisleId])
+}
+
+model WarehouseRow {
+  id              String   @id @default(uuid())
+  rackId          String
+  name            String   // "Fila 1"
+  code            String   @unique // "ALM-01-A-1-1"
+  coordinateZ     Int      @default(0) // GPS interno Z
+  description     String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  rack            WarehouseRack @relation(fields: [rackId], references: [id], onDelete: Cascade)
+  containers      WarehouseContainer[]
+  stocks          ItemLocationStock[]
+
+  @@index([rackId])
+}
+
+model WarehouseContainer {
+  id          String   @id @default(uuid())
+  rowId        String
+  name        String   // "Contenedor 1"
+  code        String   @unique // Código único: "ALM-01-A-1-1-C1"
+  barcode     String?  // Código de barras físico
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  row         WarehouseRow @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  stocks      ItemLocationStock[]
+
+  @@index([rowId])
+  @@index([code])
+}
+
+// Stock por ubicación - un item puede estar en múltiples contenedores
+model ItemLocationStock {
+  id            String   @id @default(uuid())
+  itemId        String
+  locationId    String?
+  aisleId       String?
+  rackId        String?
+  rowId         String?
+  containerId   String?
+  quantity      Float    @default(0)
+  minQuantity   Float?   // Stock mínimo en esta ubicación
+  isPrimary     Boolean  @default(false) // Ubicación principal del item
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  item          InventoryItem       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  location      WarehouseLocation?  @relation(fields: [locationId], references: [id])
+  aisle         WarehouseAisle?     @relation(fields: [aisleId], references: [id])
+  rack          WarehouseRack?      @relation(fields: [rackId], references: [id])
+  row           WarehouseRow?       @relation(fields: [rowId], references: [id])
+  container     WarehouseContainer? @relation(fields: [containerId], references: [id])
+
+  @@unique([itemId, containerId])
+  @@unique([itemId, locationId])
+  @@unique([itemId, aisleId])
+  @@unique([itemId, rackId])
+  @@unique([itemId, rowId])
+  @@index([itemId])
+  @@index([containerId])
+  @@index([isPrimary])
 }

@@ -37,7 +37,7 @@ export async function listInventoryItemsHandler(
 
   if (type) where.type = type;
   if (categoryId) where.categoryId = categoryId;
-  if (warehouseId) where.warehouseId = warehouseId;
+  if (categoryId) where.categoryId = categoryId;
 
   const [total, items] = await Promise.all([
     prisma.inventoryItem.count({ where }),
@@ -45,7 +45,6 @@ export async function listInventoryItemsHandler(
       where,
       include: {
         category: true,
-        warehouse: true,
       },
       skip: (page - 1) * limit,
       take: limit,
@@ -72,7 +71,6 @@ export async function getInventoryItemHandler(
     where: { id },
     include: {
       category: true,
-      warehouse: true,
       movements: {
         take: 20,
         orderBy: { createdAt: "desc" },
@@ -129,7 +127,7 @@ export async function createInventoryItemHandler(
       currentStock: 0,
       createdBy: request.user?.id,
     },
-    include: { category: true, warehouse: true },
+    include: { category: true },
   });
 
   return reply.status(201).send({ success: true, data: item });
@@ -160,7 +158,7 @@ export async function updateInventoryItemHandler(
   const item = await prisma.inventoryItem.update({
     where: { id },
     data: { ...data, updatedBy: request.user?.id },
-    include: { category: true, warehouse: true },
+    include: { category: true },
   });
 
   const originalItem = await prisma.inventoryItem.findUnique({ where: { id } });
@@ -175,14 +173,10 @@ export async function updateInventoryItemHandler(
           before: {
             name: originalItem.name,
             stock: originalItem.currentStock,
-            warehouse: originalItem.warehouseId,
-            location: originalItem.location,
           },
           after: {
             name: item.name,
             stock: item.currentStock,
-            warehouse: item.warehouseId,
-            location: item.location,
           },
         },
         ip: request.ip,
@@ -307,7 +301,7 @@ export async function listDeletedItemsHandler(
     prisma.inventoryItem.count({ where }),
     prisma.inventoryItem.findMany({
       where,
-      include: { category: true, warehouse: true },
+      include: { category: true },
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { deletedAt: "desc" },
@@ -406,6 +400,271 @@ export async function listWarehousesHandler(
   });
 
   return reply.send({ success: true, data: warehouses });
+}
+
+export async function listInventoryUnitsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const units = await prisma.inventoryUnit.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+  });
+
+  return reply.send({ success: true, data: units });
+}
+
+export async function createInventoryUnitHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    name: string;
+    abbreviation: string;
+    type: string;
+    isDefault?: boolean;
+  };
+
+  if (!data.name || !data.abbreviation || !data.type) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Todos los campos son requeridos",
+      },
+    });
+  }
+
+  const existingUnit = await prisma.inventoryUnit.findUnique({
+    where: { abbreviation: data.abbreviation },
+  });
+
+  if (existingUnit) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "DUPLICATE", message: "La abreviatura ya existe" },
+    });
+  }
+
+  if (data.isDefault) {
+    await prisma.inventoryUnit.updateMany({
+      where: { isDefault: true },
+      data: { isDefault: false },
+    });
+  }
+
+  const unit = await prisma.inventoryUnit.create({
+    data,
+  });
+
+  return reply.send({ success: true, data: unit });
+}
+
+export async function updateInventoryUnitHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    type?: string;
+    isDefault?: boolean;
+    isActive?: boolean;
+  };
+
+  const existingUnit = await prisma.inventoryUnit.findUnique({ where: { id } });
+  if (!existingUnit) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Unidad no encontrada" },
+    });
+  }
+
+  if (data.isDefault && !existingUnit.isDefault) {
+    await prisma.inventoryUnit.updateMany({
+      where: { isDefault: true },
+      data: { isDefault: false },
+    });
+  }
+
+  const unit = await prisma.inventoryUnit.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: unit });
+}
+
+export async function deleteInventoryUnitHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const itemsWithUnit = await prisma.inventoryItem.count({
+    where: { unitId: id },
+  });
+
+  if (itemsWithUnit > 0) {
+    await prisma.inventoryUnit.update({
+      where: { id },
+      data: { isActive: false },
+    });
+    return reply.send({
+      success: true,
+      message: "Unidad desactivada (hay items asociados)",
+    });
+  }
+
+  await prisma.inventoryUnit.delete({ where: { id } });
+
+  return reply.send({ success: true, message: "Unidad eliminada" });
+}
+
+export async function createInventoryCategoryHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    name: string;
+    slug: string;
+    description?: string;
+    type: string;
+    parentId?: string;
+  };
+
+  if (!data.name || !data.slug || !data.type) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Nombre, slug y tipo son requeridos",
+      },
+    });
+  }
+
+  const slug = data.slug
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+
+  const existing = await prisma.inventoryCategory.findUnique({
+    where: { slug },
+  });
+  if (existing) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "DUPLICATE", message: "El slug ya existe" },
+    });
+  }
+
+  if (data.parentId) {
+    const parent = await prisma.inventoryCategory.findUnique({
+      where: { id: data.parentId },
+    });
+    if (!parent) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Categoría padre no encontrada" },
+      });
+    }
+  }
+
+  const category = await prisma.inventoryCategory.create({
+    data: {
+      name: data.name,
+      slug,
+      description: data.description,
+      type: data.type,
+      parentId: data.parentId || null,
+    },
+  });
+
+  return reply.send({ success: true, data: category });
+}
+
+export async function updateInventoryCategoryHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    description?: string;
+    parentId?: string | null;
+    isActive?: boolean;
+  };
+
+  const existing = await prisma.inventoryCategory.findUnique({ where: { id } });
+  if (!existing) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Categoría no encontrada" },
+    });
+  }
+
+  if (data.parentId !== undefined && data.parentId !== null) {
+    const parent = await prisma.inventoryCategory.findUnique({
+      where: { id: data.parentId },
+    });
+    if (!parent) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Categoría padre no encontrada" },
+      });
+    }
+    if (data.parentId === id) {
+      return reply.status(400).send({
+        success: false,
+        error: {
+          code: "INVALID",
+          message: "Una categoría no puede ser padre de sí misma",
+        },
+      });
+    }
+  }
+
+  const category = await prisma.inventoryCategory.update({
+    where: { id },
+    data: {
+      name: data.name,
+      description: data.description,
+      parentId: data.parentId === null ? null : data.parentId,
+      isActive: data.isActive,
+    },
+  });
+
+  return reply.send({ success: true, data: category });
+}
+
+export async function deleteInventoryCategoryHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const itemsCount = await prisma.inventoryItem.count({
+    where: { categoryId: id },
+  });
+
+  const childrenCount = await prisma.inventoryCategory.count({
+    where: { parentId: id },
+  });
+
+  if (itemsCount > 0 || childrenCount > 0) {
+    await prisma.inventoryCategory.update({
+      where: { id },
+      data: { isActive: false },
+    });
+    return reply.send({
+      success: true,
+      message: "Categoría desactivada (tiene items o subcategorías asociadas)",
+    });
+  }
+
+  await prisma.inventoryCategory.delete({ where: { id } });
+
+  return reply.send({ success: true, message: "Categoría eliminada" });
 }
 
 export async function getInventoryStatsHandler(
@@ -748,7 +1007,6 @@ export async function getItemQRCodeHandler(
     where: { id },
     include: {
       category: true,
-      warehouse: true,
     },
   });
 
@@ -763,8 +1021,6 @@ export async function getItemQRCodeHandler(
     sku: item.sku,
     name: item.name,
     category: item.category.name,
-    warehouse: item.warehouse?.name || "Sin asignar",
-    location: item.location || "Sin ubicación",
     stock: item.currentStock,
     unit: item.unit,
   });
@@ -775,6 +1031,43 @@ export async function getItemQRCodeHandler(
     color: { dark: "#000000", light: "#ffffff" },
   });
 
+  // Obtener ubicación principal del item
+  const primaryLocation = await prisma.itemLocationStock.findFirst({
+    where: { itemId: id, isPrimary: true },
+    include: {
+      container: {
+        include: {
+          row: {
+            include: {
+              rack: {
+                include: {
+                  aisle: { include: { location: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+      row: {
+        include: {
+          rack: {
+            include: {
+              aisle: { include: { location: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const locationStr = primaryLocation
+    ? primaryLocation.container
+      ? `${primaryLocation.container.row.rack.aisle.location.name} > ${primaryLocation.container.row.rack.aisle.name} > ${primaryLocation.container.row.rack.name} > ${primaryLocation.container.row.name} > ${primaryLocation.container.name}`
+      : primaryLocation.row
+        ? `${primaryLocation.row.rack.aisle.location.name} > ${primaryLocation.row.rack.aisle.name} > ${primaryLocation.row.rack.name} > ${primaryLocation.row.name}`
+        : "Sin ubicación"
+    : "Sin ubicación";
+
   return reply.send({
     success: true,
     data: {
@@ -784,8 +1077,7 @@ export async function getItemQRCodeHandler(
         sku: item.sku,
         name: item.name,
         category: item.category.name,
-        warehouse: item.warehouse?.name || "Sin asignar",
-        location: item.location || "Sin ubicación",
+        location: locationStr,
         stock: item.currentStock,
         unit: item.unit,
         barcode: item.barcode,
@@ -831,4 +1123,918 @@ export async function getItemAuditLogHandler(
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     },
   });
+}
+
+// ============================================================================
+// WAREHOUSE - Ubicaciones (Almacén > Pasillo > Rack > Fila > Contenedor)
+// ============================================================================
+
+export async function listWarehouseLocationsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const locations = await prisma.warehouseLocation.findMany({
+    where: { isActive: true },
+    include: {
+      aisles: {
+        where: { isActive: true },
+        include: {
+          racks: {
+            where: { isActive: true },
+            include: {
+              rows: {
+                where: { isActive: true },
+                include: {
+                  containers: {
+                    where: { isActive: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { name: "asc" },
+  });
+
+  return reply.send({ success: true, data: locations });
+}
+
+export async function getWarehouseLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const location = await prisma.warehouseLocation.findUnique({
+    where: { id },
+    include: {
+      aisles: {
+        where: { isActive: true },
+        include: {
+          racks: {
+            where: { isActive: true },
+            include: {
+              rows: {
+                where: { isActive: true },
+                include: {
+                  containers: { where: { isActive: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!location) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Almacén no encontrado" },
+    });
+  }
+
+  return reply.send({ success: true, data: location });
+}
+
+export async function createWarehouseLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    name: string;
+    code: string;
+    address?: string;
+    description?: string;
+  };
+
+  const existing = await prisma.warehouseLocation.findUnique({
+    where: { code: data.code },
+  });
+
+  if (existing) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "DUPLICATE", message: "El código de almacén ya existe" },
+    });
+  }
+
+  const location = await prisma.warehouseLocation.create({
+    data,
+  });
+
+  return reply.status(201).send({ success: true, data: location });
+}
+
+export async function updateWarehouseLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    address?: string;
+    description?: string;
+  };
+
+  const location = await prisma.warehouseLocation.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: location });
+}
+
+export async function deleteWarehouseLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  // Soft delete
+  await prisma.warehouseLocation.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return reply.send({ success: true, data: { message: "Almacén eliminado" } });
+}
+
+// ==== Pasillos (Aisles) ====
+
+export async function listWarehouseAislesHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { locationId } = request.query as { locationId?: string };
+
+  const where = locationId
+    ? { locationId, isActive: true }
+    : { isActive: true };
+
+  const aisles = await prisma.warehouseAisle.findMany({
+    where,
+    include: {
+      location: true,
+      racks: {
+        where: { isActive: true },
+        include: {
+          rows: {
+            where: { isActive: true },
+            include: {
+              containers: { where: { isActive: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { code: "asc" },
+  });
+
+  return reply.send({ success: true, data: aisles });
+}
+
+export async function createWarehouseAisleHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    locationId: string;
+    name: string;
+    code: string;
+    coordinateX?: number;
+    description?: string;
+  };
+
+  const existing = await prisma.warehouseAisle.findUnique({
+    where: { code: data.code },
+  });
+
+  if (existing) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "DUPLICATE", message: "El código de pasillo ya existe" },
+    });
+  }
+
+  const aisle = await prisma.warehouseAisle.create({ data });
+
+  return reply.status(201).send({ success: true, data: aisle });
+}
+
+export async function updateWarehouseAisleHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    coordinateX?: number;
+    description?: string;
+  };
+
+  const aisle = await prisma.warehouseAisle.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: aisle });
+}
+
+export async function deleteWarehouseAisleHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  await prisma.warehouseAisle.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return reply.send({ success: true, data: { message: "Pasillo eliminado" } });
+}
+
+// ==== Racks ====
+
+export async function listWarehouseRacksHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { aisleId } = request.query as { aisleId?: string };
+
+  const where = aisleId ? { aisleId, isActive: true } : { isActive: true };
+
+  const racks = await prisma.warehouseRack.findMany({
+    where,
+    include: {
+      aisle: { include: { location: true } },
+      rows: {
+        where: { isActive: true },
+        include: {
+          containers: { where: { isActive: true } },
+        },
+      },
+    },
+    orderBy: { code: "asc" },
+  });
+
+  return reply.send({ success: true, data: racks });
+}
+
+export async function createWarehouseRackHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    aisleId: string;
+    name: string;
+    code: string;
+    coordinateY?: number;
+    description?: string;
+  };
+
+  const existing = await prisma.warehouseRack.findUnique({
+    where: { code: data.code },
+  });
+
+  if (existing) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "DUPLICATE", message: "El código de rack ya existe" },
+    });
+  }
+
+  const rack = await prisma.warehouseRack.create({ data });
+
+  return reply.status(201).send({ success: true, data: rack });
+}
+
+export async function updateWarehouseRackHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    coordinateY?: number;
+    description?: string;
+  };
+
+  const rack = await prisma.warehouseRack.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: rack });
+}
+
+export async function deleteWarehouseRackHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  await prisma.warehouseRack.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return reply.send({ success: true, data: { message: "Rack eliminado" } });
+}
+
+// ==== Filas (Rows) ====
+
+export async function listWarehouseRowsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { rackId } = request.query as { rackId?: string };
+
+  const where = rackId ? { rackId, isActive: true } : { isActive: true };
+
+  const rows = await prisma.warehouseRow.findMany({
+    where,
+    include: {
+      rack: { include: { aisle: { include: { location: true } } } },
+      containers: { where: { isActive: true } },
+    },
+    orderBy: { code: "asc" },
+  });
+
+  return reply.send({ success: true, data: rows });
+}
+
+export async function createWarehouseRowHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    rackId: string;
+    name: string;
+    code: string;
+    coordinateZ?: number;
+    description?: string;
+  };
+
+  const existing = await prisma.warehouseRow.findUnique({
+    where: { code: data.code },
+  });
+
+  if (existing) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "DUPLICATE", message: "El código de fila ya existe" },
+    });
+  }
+
+  const row = await prisma.warehouseRow.create({ data });
+
+  return reply.status(201).send({ success: true, data: row });
+}
+
+export async function updateWarehouseRowHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    coordinateZ?: number;
+    description?: string;
+  };
+
+  const row = await prisma.warehouseRow.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: row });
+}
+
+export async function deleteWarehouseRowHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  await prisma.warehouseRow.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return reply.send({ success: true, data: { message: "Fila eliminada" } });
+}
+
+// ==== Contenedores ====
+
+export async function listWarehouseContainersHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { rowId } = request.query as { rowId?: string };
+
+  const where = rowId ? { rowId, isActive: true } : { isActive: true };
+
+  const containers = await prisma.warehouseContainer.findMany({
+    where,
+    include: {
+      row: {
+        include: {
+          rack: { include: { aisle: { include: { location: true } } } },
+        },
+      },
+      stocks: {
+        include: { item: true },
+      },
+    },
+    orderBy: { code: "asc" },
+  });
+
+  return reply.send({ success: true, data: containers });
+}
+
+export async function getWarehouseContainerHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const container = await prisma.warehouseContainer.findUnique({
+    where: { id },
+    include: {
+      row: {
+        include: {
+          rack: { include: { aisle: { include: { location: true } } } },
+        },
+      },
+      stocks: {
+        include: { item: { include: { category: true } } },
+      },
+    },
+  });
+
+  if (!container) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Contenedor no encontrado" },
+    });
+  }
+
+  return reply.send({ success: true, data: container });
+}
+
+export async function createWarehouseContainerHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    rowId: string;
+    name: string;
+    code: string;
+    barcode?: string;
+    description?: string;
+  };
+
+  const existing = await prisma.warehouseContainer.findUnique({
+    where: { code: data.code },
+  });
+
+  if (existing) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "DUPLICATE",
+        message: "El código de contenedor ya existe",
+      },
+    });
+  }
+
+  const container = await prisma.warehouseContainer.create({ data });
+
+  return reply.status(201).send({ success: true, data: container });
+}
+
+export async function updateWarehouseContainerHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    name?: string;
+    barcode?: string;
+    description?: string;
+  };
+
+  const container = await prisma.warehouseContainer.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: container });
+}
+
+export async function deleteWarehouseContainerHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  await prisma.warehouseContainer.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return reply.send({
+    success: true,
+    data: { message: "Contenedor eliminado" },
+  });
+}
+
+// ==== Stock por Ubicación ====
+
+export async function listItemStocksHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { itemId, containerId } = request.query as {
+    itemId?: string;
+    containerId?: string;
+  };
+
+  const where: Record<string, unknown> = {};
+  if (itemId) where.itemId = itemId;
+  if (containerId) where.containerId = containerId;
+
+  const stocks = await prisma.itemLocationStock.findMany({
+    where,
+    include: {
+      item: { include: { category: true } },
+      container: {
+        include: {
+          row: {
+            include: {
+              rack: {
+                include: {
+                  aisle: { include: { location: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return reply.send({ success: true, data: stocks });
+}
+
+export async function addItemStockHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    itemId: string;
+    containerId: string;
+    quantity: number;
+    minQuantity?: number;
+  };
+
+  const existing = await prisma.itemLocationStock.findFirst({
+    where: { itemId: data.itemId, containerId: data.containerId },
+  });
+
+  if (existing) {
+    const updated = await prisma.itemLocationStock.update({
+      where: { id: existing.id },
+      data: {
+        quantity: existing.quantity + data.quantity,
+        minQuantity: data.minQuantity ?? existing.minQuantity,
+      },
+    });
+    return reply.send({ success: true, data: updated });
+  }
+
+  const stock = await prisma.itemLocationStock.create({
+    data: {
+      itemId: data.itemId,
+      containerId: data.containerId,
+      quantity: data.quantity,
+      minQuantity: data.minQuantity,
+      rowId: undefined,
+      rackId: undefined,
+      aisleId: undefined,
+      locationId: undefined,
+    },
+  });
+
+  return reply.status(201).send({ success: true, data: stock });
+}
+
+export async function updateItemStockHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    quantity?: number;
+    minQuantity?: number;
+  };
+
+  const stock = await prisma.itemLocationStock.update({
+    where: { id },
+    data,
+  });
+
+  return reply.send({ success: true, data: stock });
+}
+
+export async function deleteItemStockHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  await prisma.itemLocationStock.delete({ where: { id } });
+
+  return reply.send({ success: true, data: { message: "Stock eliminado" } });
+}
+
+export async function transferItemStockHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    itemId: string;
+    fromContainerId: string;
+    toContainerId: string;
+    quantity: number;
+  };
+
+  const fromStock = await prisma.itemLocationStock.findFirst({
+    where: { itemId: data.itemId, containerId: data.fromContainerId },
+  });
+
+  if (!fromStock || fromStock.quantity < data.quantity) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "INSUFFICIENT", message: "Stock insuficiente en origen" },
+    });
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedFrom = await tx.itemLocationStock.update({
+      where: { id: fromStock.id },
+      data: { quantity: fromStock.quantity - data.quantity },
+    });
+
+    const toStock = await tx.itemLocationStock.findFirst({
+      where: { itemId: data.itemId, containerId: data.toContainerId },
+    });
+
+    if (toStock) {
+      await tx.itemLocationStock.update({
+        where: { id: toStock.id },
+        data: { quantity: toStock.quantity + data.quantity },
+      });
+    } else {
+      await tx.itemLocationStock.create({
+        data: {
+          itemId: data.itemId,
+          containerId: data.toContainerId,
+          quantity: data.quantity,
+        },
+      });
+    }
+
+    return updatedFrom;
+  });
+
+  return reply.send({ success: true, data: result });
+}
+
+export async function getItemLocationsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+
+  const stocks = await prisma.itemLocationStock.findMany({
+    where: { itemId: id },
+    include: {
+      container: {
+        include: {
+          row: {
+            include: {
+              rack: {
+                include: {
+                  aisle: { include: { location: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+      location: true,
+      aisle: { include: { location: true } },
+      rack: { include: { aisle: { include: { location: true } } } },
+      row: {
+        include: {
+          rack: { include: { aisle: { include: { location: true } } } },
+        },
+      },
+    },
+  });
+
+  return reply.send({ success: true, data: stocks });
+}
+
+// Asignar ubicación a un item (solo en edición, no en creación)
+export async function assignItemLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id } = request.params as { id: string };
+  const data = request.body as {
+    locationId?: string;
+    aisleId?: string;
+    rackId?: string;
+    rowId?: string;
+    containerId?: string;
+    isPrimary?: boolean;
+    quantity?: number;
+    minQuantity?: number;
+  };
+
+  // Validar que al menos una ubicación esté especificada
+  if (
+    !data.locationId &&
+    !data.aisleId &&
+    !data.rackId &&
+    !data.rowId &&
+    !data.containerId
+  ) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "INVALID",
+        message: "Debe especificar al menos una ubicación",
+      },
+    });
+  }
+
+  // Verificar que el item existe
+  const item = await prisma.inventoryItem.findUnique({ where: { id } });
+  if (!item) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Item no encontrado" },
+    });
+  }
+
+  // Si es Primary, quitar Primary de otras ubicaciones del mismo item
+  if (data.isPrimary) {
+    await prisma.itemLocationStock.updateMany({
+      where: { itemId: id, isPrimary: true },
+      data: { isPrimary: false },
+    });
+  }
+
+  // Crear o actualizar ubicación
+  const whereClause: Record<string, string> = { itemId: id };
+  if (data.containerId) whereClause.containerId = data.containerId;
+  else if (data.rowId) whereClause.rowId = data.rowId;
+  else if (data.rackId) whereClause.rackId = data.rackId;
+  else if (data.aisleId) whereClause.aisleId = data.aisleId;
+  else if (data.locationId) whereClause.locationId = data.locationId;
+
+  const existing = await prisma.itemLocationStock.findFirst({
+    where: whereClause,
+  });
+
+  if (existing) {
+    const updated = await prisma.itemLocationStock.update({
+      where: { id: existing.id },
+      data: {
+        isPrimary: data.isPrimary ?? existing.isPrimary,
+        quantity: data.quantity ?? existing.quantity,
+        minQuantity: data.minQuantity ?? existing.minQuantity,
+      },
+    });
+    return reply.send({ success: true, data: updated });
+  }
+
+  const location = await prisma.itemLocationStock.create({
+    data: {
+      itemId: id,
+      locationId: data.locationId,
+      aisleId: data.aisleId,
+      rackId: data.rackId,
+      rowId: data.rowId,
+      containerId: data.containerId,
+      isPrimary: data.isPrimary ?? false,
+      quantity: data.quantity ?? 0,
+      minQuantity: data.minQuantity,
+    },
+  });
+
+  return reply.status(201).send({ success: true, data: location });
+}
+
+// Eliminar ubicación de un item
+export async function removeItemLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id, stockId } = request.params as { id: string; stockId: string };
+
+  const stock = await prisma.itemLocationStock.findFirst({
+    where: { id: stockId, itemId: id },
+  });
+
+  if (!stock) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Ubicación no encontrada" },
+    });
+  }
+
+  await prisma.itemLocationStock.delete({ where: { id: stockId } });
+
+  return reply.send({
+    success: true,
+    data: { message: "Ubicación eliminada" },
+  });
+}
+
+// Actualizar ubicación (cantidad, marcar como primary)
+export async function updateItemLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const { id, stockId } = request.params as { id: string; stockId: string };
+  const data = request.body as {
+    isPrimary?: boolean;
+    quantity?: number;
+    minQuantity?: number;
+  };
+
+  const stock = await prisma.itemLocationStock.findFirst({
+    where: { id: stockId, itemId: id },
+  });
+
+  if (!stock) {
+    return reply.status(404).send({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Ubicación no encontrada" },
+    });
+  }
+
+  // Si va a ser Primary, quitar Primary de otras ubicaciones
+  if (data.isPrimary && !stock.isPrimary) {
+    await prisma.itemLocationStock.updateMany({
+      where: { itemId: id, isPrimary: true },
+      data: { isPrimary: false },
+    });
+  }
+
+  const updated = await prisma.itemLocationStock.update({
+    where: { id: stockId },
+    data,
+  });
+
+  return reply.send({ success: true, data: updated });
+}
+
+// Obtener todas las ubicaciones disponibles (para selector)
+export async function getAllLocationsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const locations = await prisma.warehouseLocation.findMany({
+    where: { isActive: true },
+    include: {
+      aisles: {
+        where: { isActive: true },
+        include: {
+          racks: {
+            where: { isActive: true },
+            include: {
+              rows: {
+                where: { isActive: true },
+                include: {
+                  containers: { where: { isActive: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { name: "asc" },
+  });
+
+  return reply.send({ success: true, data: locations });
 }

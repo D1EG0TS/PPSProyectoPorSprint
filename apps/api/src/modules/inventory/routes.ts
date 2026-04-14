@@ -17,6 +17,45 @@ import {
   restoreInventoryItemHandler,
   listDeletedItemsHandler,
   getItemAuditLogHandler,
+  listInventoryUnitsHandler,
+  createInventoryUnitHandler,
+  updateInventoryUnitHandler,
+  deleteInventoryUnitHandler,
+  createInventoryCategoryHandler,
+  updateInventoryCategoryHandler,
+  deleteInventoryCategoryHandler,
+  listWarehouseLocationsHandler,
+  getWarehouseLocationHandler,
+  createWarehouseLocationHandler,
+  updateWarehouseLocationHandler,
+  deleteWarehouseLocationHandler,
+  listWarehouseAislesHandler,
+  createWarehouseAisleHandler,
+  updateWarehouseAisleHandler,
+  deleteWarehouseAisleHandler,
+  listWarehouseRacksHandler,
+  createWarehouseRackHandler,
+  updateWarehouseRackHandler,
+  deleteWarehouseRackHandler,
+  listWarehouseRowsHandler,
+  createWarehouseRowHandler,
+  updateWarehouseRowHandler,
+  deleteWarehouseRowHandler,
+  listWarehouseContainersHandler,
+  getWarehouseContainerHandler,
+  createWarehouseContainerHandler,
+  updateWarehouseContainerHandler,
+  deleteWarehouseContainerHandler,
+  listItemStocksHandler,
+  addItemStockHandler,
+  updateItemStockHandler,
+  deleteItemStockHandler,
+  transferItemStockHandler,
+  getItemLocationsHandler,
+  assignItemLocationHandler,
+  removeItemLocationHandler,
+  updateItemLocationHandler,
+  getAllLocationsHandler,
 } from "./controller";
 import { authenticateUser, requirePermission } from "../../plugins/auth";
 
@@ -85,11 +124,54 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
     createInventoryMovementHandler,
   );
 
-  // Categories
+  // Categories (List, Create, Update, Delete)
   fastify.get(
     "/categories",
     { preHandler: [authenticateUser, requirePermission("inventory:read")] },
     listInventoryCategoriesHandler,
+  );
+
+  fastify.post(
+    "/categories",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createInventoryCategoryHandler,
+  );
+
+  fastify.put(
+    "/categories/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateInventoryCategoryHandler,
+  );
+
+  fastify.delete(
+    "/categories/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteInventoryCategoryHandler,
+  );
+
+  // Units (List, Create, Update, Delete)
+  fastify.get(
+    "/units",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listInventoryUnitsHandler,
+  );
+
+  fastify.post(
+    "/units",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createInventoryUnitHandler,
+  );
+
+  fastify.put(
+    "/units/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateInventoryUnitHandler,
+  );
+
+  fastify.delete(
+    "/units/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteInventoryUnitHandler,
   );
 
   // Warehouses
@@ -97,5 +179,205 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
     "/warehouses",
     { preHandler: [authenticateUser, requirePermission("inventory:read")] },
     listWarehousesHandler,
+  );
+
+  // Warehouse Locations (Almacén)
+  fastify.get(
+    "/warehouse-locations",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listWarehouseLocationsHandler,
+  );
+
+  fastify.get(
+    "/warehouse-locations/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    getWarehouseLocationHandler,
+  );
+
+  fastify.post(
+    "/warehouse-locations",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createWarehouseLocationHandler,
+  );
+
+  fastify.put(
+    "/warehouse-locations/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateWarehouseLocationHandler,
+  );
+
+  fastify.delete(
+    "/warehouse-locations/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteWarehouseLocationHandler,
+  );
+
+  // Warehouse Aisles (Pasillos)
+  fastify.get(
+    "/warehouse-aisles",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listWarehouseAislesHandler,
+  );
+
+  fastify.post(
+    "/warehouse-aisles",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createWarehouseAisleHandler,
+  );
+
+  fastify.put(
+    "/warehouse-aisles/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateWarehouseAisleHandler,
+  );
+
+  fastify.delete(
+    "/warehouse-aisles/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteWarehouseAisleHandler,
+  );
+
+  // Warehouse Racks
+  fastify.get(
+    "/warehouse-racks",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listWarehouseRacksHandler,
+  );
+
+  fastify.post(
+    "/warehouse-racks",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createWarehouseRackHandler,
+  );
+
+  fastify.put(
+    "/warehouse-racks/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateWarehouseRackHandler,
+  );
+
+  fastify.delete(
+    "/warehouse-racks/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteWarehouseRackHandler,
+  );
+
+  // Warehouse Rows (Filas)
+  fastify.get(
+    "/warehouse-rows",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listWarehouseRowsHandler,
+  );
+
+  fastify.post(
+    "/warehouse-rows",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createWarehouseRowHandler,
+  );
+
+  fastify.put(
+    "/warehouse-rows/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateWarehouseRowHandler,
+  );
+
+  fastify.delete(
+    "/warehouse-rows/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteWarehouseRowHandler,
+  );
+
+  // Warehouse Containers (Contenedores)
+  fastify.get(
+    "/warehouse-containers",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listWarehouseContainersHandler,
+  );
+
+  fastify.get(
+    "/warehouse-containers/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    getWarehouseContainerHandler,
+  );
+
+  fastify.post(
+    "/warehouse-containers",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createWarehouseContainerHandler,
+  );
+
+  fastify.put(
+    "/warehouse-containers/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateWarehouseContainerHandler,
+  );
+
+  fastify.delete(
+    "/warehouse-containers/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteWarehouseContainerHandler,
+  );
+
+  // Item Location Stocks (Stock por ubicación)
+  fastify.get(
+    "/item-stocks",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listItemStocksHandler,
+  );
+
+  fastify.post(
+    "/item-stocks",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    addItemStockHandler,
+  );
+
+  fastify.put(
+    "/item-stocks/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateItemStockHandler,
+  );
+
+  fastify.delete(
+    "/item-stocks/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteItemStockHandler,
+  );
+
+  fastify.post(
+    "/item-stocks/transfer",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    transferItemStockHandler,
+  );
+
+  fastify.get(
+    "/items/:id/locations",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    getItemLocationsHandler,
+  );
+
+  // Item Locations - Asignar/actualizar/eliminar ubicaciones de un item (solo edición)
+  fastify.post(
+    "/items/:id/locations",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    assignItemLocationHandler,
+  );
+
+  fastify.put(
+    "/items/:id/locations/:stockId",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateItemLocationHandler,
+  );
+
+  fastify.delete(
+    "/items/:id/locations/:stockId",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    removeItemLocationHandler,
+  );
+
+  // Todas las ubicaciones disponibles (para selector)
+  fastify.get(
+    "/all-locations",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    getAllLocationsHandler,
   );
 }
