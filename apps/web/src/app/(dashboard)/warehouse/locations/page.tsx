@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 
 interface Base {
   id: string;
@@ -64,15 +65,23 @@ export default function WarehouseLocationsPage() {
     msg: "",
     kids: [] as { id: string; name: string; code: string }[],
   });
+  const [confirmDlg, setConfirmDlg] = useState<{
+    open: boolean;
+    item: TreeItem | null;
+    typeName: string;
+  }>({ open: false, item: null, typeName: "" });
 
   const userLevel = user?.role?.level ?? 999;
-  const canManage = user?.permissions?.some((p) => p.startsWith("warehouse:"));
+  const canViewWarehouse = user?.permissions?.some((p) =>
+    p.startsWith("warehouse:"),
+  );
+  const canCreateWarehouse = user?.permissions?.includes("warehouse:create");
 
   useEffect(() => {
     if (!isAuthenticated) router.push("/login");
-    else if (!canManage && userLevel > 2) router.push("/dashboard");
+    else if (!canViewWarehouse && userLevel > 2) router.push("/dashboard");
     else loadData();
-  }, [isAuthenticated, canManage, userLevel]);
+  }, [isAuthenticated, canViewWarehouse, userLevel]);
 
   const loadData = async () => {
     if (!accessToken) return;
@@ -122,19 +131,24 @@ export default function WarehouseLocationsPage() {
     setForm({
       name: i.name,
       code: i.code,
-      description: i.description || "",
-      barcode: "barcode" in i ? i.barcode || "" : "",
+      description: (i as WHLocation | WHContainer).description || "",
+      barcode: "barcode" in i ? (i as WHContainer).barcode || "" : "",
     });
     setShowModal(true);
   };
 
   const handleSave = async () => {
-    if (!accessToken || !form.name || !form.code) return;
+    if (!accessToken || !form.name || !form.code) {
+      showToast("error", "El nombre y código son requeridos");
+      return;
+    }
+
     const data = {
       name: form.name,
       code: form.code,
       description: form.description,
     };
+
     try {
       if (modalMode === "create") {
         if (selType === "location")
@@ -176,15 +190,63 @@ export default function WarehouseLocationsPage() {
           );
       }
       setShowModal(false);
+      showToast(
+        "success",
+        modalMode === "create"
+          ? "Creado correctamente"
+          : "Actualizado correctamente",
+      );
       loadData();
-    } catch {
-      showToast("error", "Error al guardar");
+    } catch (e: any) {
+      const err = e?.response?.data?.error;
+      const status = e?.response?.status;
+
+      if (err?.code === "DUPLICATE" || status === 409) {
+        showToast(
+          "error",
+          `Ya existe un registro con el código "${form.code}"`,
+        );
+      } else if (err?.code === "DUPLICATE_NAME") {
+        showToast(
+          "error",
+          `Ya existe un registro con el nombre "${form.name}"`,
+        );
+      } else if (status === 401) {
+        showToast("error", "Su sesión expiró");
+      } else if (status === 403) {
+        showToast("error", "No tiene permiso para realizar esta acción");
+      } else if (err?.message) {
+        showToast("error", err.message);
+      } else {
+        showToast("error", "Error al guardar");
+      }
     }
   };
 
   const handleDelete = async (item: TreeItem) => {
     if (!accessToken) return;
     const t = getType(item);
+
+    const typeName =
+      t === "location"
+        ? "almacén"
+        : t === "aisle"
+          ? "pasillo"
+          : t === "rack"
+            ? "rack"
+            : t === "row"
+              ? "fila"
+              : "contenedor";
+
+    setConfirmDlg({ open: true, item, typeName });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDlg.item || !accessToken) return;
+    const item = confirmDlg.item;
+    const t = getType(item);
+    setConfirmDlg({ open: false, item: null, typeName: "" });
+
     try {
       if (t === "location")
         await inventoryApi.deleteLocation(item.id, accessToken);
@@ -195,7 +257,7 @@ export default function WarehouseLocationsPage() {
       else if (t === "row") await inventoryApi.deleteRow(item.id, accessToken);
       else if (t === "container")
         await inventoryApi.deleteContainer(item.id, accessToken);
-      showToast("success", "Eliminado");
+      showToast("success", "Eliminado correctamente");
       loadData();
     } catch (e: any) {
       const err = e?.response?.data?.error;
@@ -203,13 +265,16 @@ export default function WarehouseLocationsPage() {
         setDelDlg({
           open: true,
           item,
-          msg: err.message,
+          msg: "No se puede eliminar: contiene sub ubicaciones",
           kids: err.details as any,
         });
       } else if (err?.code === "HAS_STOCK") {
-        showToast("error", "Tiene productos con stock");
+        showToast("error", "No se puede eliminar: tiene stock asociado");
+      } else if (err?.code === "NOT_FOUND") {
+        showToast("error", "La ubicación no existe o ya fue eliminada");
+        loadData();
       } else {
-        showToast("error", err?.message || "Error");
+        showToast("error", err?.message || "Error al eliminar");
       }
     }
   };
@@ -252,13 +317,13 @@ export default function WarehouseLocationsPage() {
     setExpanded(n);
   };
 
-  const render = (i: TreeItem, lvl: number = 0): JSX.Element => {
+  const render = (i: TreeItem, lvl: number = 0): React.ReactElement => {
     const t = getType(i);
     const has =
-      ("aisles" in i && i.aisles?.length) ||
-      ("racks" in i && i.racks?.length) ||
-      ("rows" in i && i.rows?.length) ||
-      ("containers" in i && i.containers?.length);
+      ("aisles" in i && (i as WHLocation).aisles?.length) ||
+      ("racks" in i && (i as WHAisle).racks?.length) ||
+      ("rows" in i && (i as WHRack).rows?.length) ||
+      ("containers" in i && (i as WHRow).containers?.length);
     const isExp = expanded.has(i.id);
     const icon = {
       location: "warehouse",
@@ -310,10 +375,16 @@ export default function WarehouseLocationsPage() {
         </div>
         {isExp && has && (
           <div>
-            {i.aisles?.map((a) => render(a, lvl + 1))}
-            {i.racks?.map((r) => render(r, lvl + 1))}
-            {i.rows?.map((r) => render(r, lvl + 1))}
-            {i.containers?.map((c) => render(c, lvl + 1))}
+            {"aisles" in i &&
+              (i as WHLocation).aisles?.map((a: WHAisle) => render(a, lvl + 1))}
+            {"racks" in i &&
+              (i as WHAisle).racks?.map((r: WHRack) => render(r, lvl + 1))}
+            {"rows" in i &&
+              (i as WHRack).rows?.map((r: WHRow) => render(r, lvl + 1))}
+            {"containers" in i &&
+              (i as WHRow).containers?.map((c: WHContainer) =>
+                render(c, lvl + 1),
+              )}
           </div>
         )}
       </div>
@@ -336,7 +407,7 @@ export default function WarehouseLocationsPage() {
             Almacén → Pasillo → Rack → Fila → Contenedor
           </p>
         </div>
-        {userLevel <= 2 && (
+        {canCreateWarehouse && (
           <Button onClick={() => openModal("location")}>
             <Icon name="plus" className="mr-2 h-4 w-4" />
             Nuevo
@@ -430,9 +501,12 @@ export default function WarehouseLocationsPage() {
       {delDlg.open && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-amber-50 border border-amber-200 p-6 rounded-lg w-full max-w-md">
-            <h2 className="text-lg font-bold text-amber-800 mb-2">
-              Elementos asociados
-            </h2>
+            <div className="flex items-center gap-2 mb-2">
+              <Icon name="alert-triangle" className="h-5 w-5 text-amber-600" />
+              <h2 className="text-lg font-bold text-amber-800">
+                No se puede eliminar
+              </h2>
+            </div>
             <p className="text-amber-700 mb-4">{delDlg.msg}</p>
             {delDlg.kids.length > 0 && (
               <div className="mb-4 max-h-40 overflow-y-auto border border-amber-200 rounded bg-white">
@@ -461,6 +535,21 @@ export default function WarehouseLocationsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {confirmDlg.open && (
+        <ConfirmationDialog
+          open={confirmDlg.open}
+          title="Confirmar eliminación"
+          message={`Estás seguro que deseas eliminar "${confirmDlg.item?.name}"?`}
+          variant="danger"
+          confirmText="Eliminar"
+          cancelText="Cancelar"
+          onConfirm={handleConfirmDelete}
+          onCancel={() =>
+            setConfirmDlg({ open: false, item: null, typeName: "" })
+          }
+        />
       )}
     </div>
   );

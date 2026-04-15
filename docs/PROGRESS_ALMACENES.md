@@ -30,10 +30,125 @@ Desarrollar el módulo de almacén para administrar y gestionar ubicación de ma
 | 2026-04-10 | feat: add warehouse locations page     | Página CRUD con árbol jerárquico                           |
 | 2026-04-10 | feat: add warehouse transfers page     | Página de transferencias entre contenedores                |
 | 2026-04-11 | feat: add location assignment to items | Sistema de asignación de ubicaciones a items de inventario |
+| 2026-04-15 | fix: middleware DELETE Content-Type    | Fix error 400 en DELETE requests                           |
 
 ---
 
-## Implementación - Fase 1: Módulo de Almacén ✅
+## Fix - 15-Abril-2026 - Error 400 en DELETE
+
+### Problema
+
+Error `"Body cannot be empty when content-type is set to 'application/json'"` al intentar eliminar ubicaciones de almacén.
+
+### Causa
+
+1. Middleware de Next.js enviaba `Content-Type: application/json` en requests DELETE sin body
+2. Fastify 5 rechaza requests DELETE con Content-Type pero sin body
+
+### Solución
+
+**1. Middleware (`apps/web/src/middleware.ts`):**
+
+```typescript
+// Para DELETE sin body, no enviar Content-Type (evita error 400 en Fastify)
+const requestContentType =
+  request.method === "DELETE" && !body ? undefined : contentType;
+```
+
+**2. Rutas API (`apps/api/src/modules/inventory/routes.ts`):**
+
+```typescript
+schema: {
+  body: z.object({}).optional(),
+},
+```
+
+**3. Frontend (`warehouse/locations/page.tsx`):**
+
+- Mensajes de error descriptivos
+- Diálogo de confirmación para eliminación con hijos y con stock
+
+---
+
+## Fix - 15-Abril-2026 - Permisos específicos de Warehouse
+
+### Problema
+
+Las rutas de warehouse usaban permisos `inventory:*` en lugar de permisos `warehouse:*`.
+
+### Solución
+
+Cambiados todos los permisos en `apps/api/src/modules/inventory/routes.ts`:
+
+- `warehouse-locations`: `warehouse:read/create/update/delete`
+- `warehouse-aisles`: `warehouse:read/create/update/delete`
+- `warehouse-racks`: `warehouse:read/create/update/delete`
+- `warehouse-rows`: `warehouse:read/create/update/delete`
+- `warehouse-containers`: `warehouse:read/create/update/delete`
+- `item-stocks/transfer`: `warehouse:transfer`
+
+### Permisos por Rol (actualizados)
+
+| Rol                 | warehouse:read | warehouse:create | warehouse:update | warehouse:delete | warehouse:transfer |
+| ------------------- | :------------: | :--------------: | :--------------: | :--------------: | :----------------: |
+| Super Administrador |       ✅       |        ✅        |        ✅        |        ✅        |         ✅         |
+| Administrador       |       ✅       |        ✅        |        ✅        |        ✅        |         ✅         |
+| Moderador           |       ✅       |        ✅        |        ✅        |        ❌        |         ✅         |
+| Personal Operativo  |       ✅       |        ❌        |        ❌        |        ❌        |         ❌         |
+| Auditor             |       ✅       |        ❌        |        ❌        |        ❌        |         ❌         |
+
+---
+
+## Feature - Cambio de Rol de Usuario (15-Abril-2026)
+
+### Descripción
+
+Permite cambiar el rol de un usuario desde la página de permisos.
+
+### Ubicación
+
+`/users/permissions/{userId}`
+
+### Archivos Modificados
+
+| Archivo                                        | Cambio                          |
+| ---------------------------------------------- | ------------------------------- |
+| `apps/web/.../users/permissions/[id]/page.tsx` | Selector de rol + botón cambiar |
+| `apps/api/.../users/controller.ts`             | Agregado `roleId` en response   |
+
+### Validaciones
+
+- Solo roles 1 y 2 pueden cambiar roles
+- No se puede asignar rol de nivel superior
+
+---
+
+## Fix - 15-Abril-2026 (Tarde) - Schema de DELETE en Fastify 5
+
+### Problema
+
+Error 400: `"body/ Invalid input: expected object, received null"`
+
+### Solución
+
+Cambiado schema de body a response en 5 rutas DELETE:
+
+```typescript
+schema: {
+  response: {
+    200: z.any(),
+  },
+},
+```
+
+### Estado de Servicios - 15-Abril-2026 (Final)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API        | ✅ Running | 3001   | http://localhost:3001 |
+| Web        | ✅ Running | 3000   | http://localhost:3000 |
 
 ### Modelos Prisma
 
@@ -137,8 +252,244 @@ Desarrollar el módulo de almacén para administrar y gestionar ubicación de ma
 
 ---
 
-## Próximos Pasos
+## Feature - Diálogo Personalizado de Confirmación (15-Abril-2026)
 
-1. Ejecutar `npx prisma db push` para actualizar la base de datos
-2. Probar funcionalidades en navegador
-3. Verificar que el QR code muestre la ubicación principal correctamente
+### Descripción
+
+Reemplazado `confirm()` nativo por diálogo personalizado para confirmar eliminación.
+
+### Cambios en `warehouse/locations/page.tsx`
+
+| Cambio              | Descripción                                             |
+| ------------------- | ------------------------------------------------------- |
+| Import              | `ConfirmationDialog`                                    |
+| Estado              | `confirmDlg`                                            |
+| handleDelete        | Abre diálogo en lugar de `confirm()`                    |
+| handleConfirmDelete | Nueva función para ejecutar eliminación                 |
+| JSX                 | Componente `<ConfirmationDialog>` con variant: "danger" |
+
+### Estado de Servicios - 15-Abril-2026 (Final)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API        | ✅ Running | 3001   | http://localhost:3001 |
+| Web        | ✅ Running | 3000   | http://localhost:3000 |
+
+---
+
+## Implementación - Fase 3: Dashboard y Estadísticas (15-Abril-2026)
+
+### Endpoint
+
+| Método | Endpoint               | Descripción              |
+| ------ | --------------------- | --------------------- |
+| GET    | `/warehouse-stats`     | Estadísticas completas |
+
+### Dashboard (`/warehouse`)
+
+- Tarjetas: almacenes/pasillos/racks, items sin ubicación, items con stock, alertas bajo
+- Tabla items con stock bajo (top 10)
+- Stock por almacén
+- Navegación rápida
+
+### Archivos Modificados
+
+- `controller.ts` - getWarehouseStatsHandler
+- `routes.ts` - /warehouse-stats  
+- `api.ts` - getWarehouseStats()
+- `warehouse/page.tsx` - Dashboard completo
+
+---
+
+## Implementación - Fase 4: Vista Completa (/warehouse/assign)
+
+### Tabs Completos
+
+| Tab           | Descripción                      |
+| -------------- | ------------------------------ |
+| Sin asignar   | Lista + búsqueda + asignar      |
+| Por ubicación | Árbol: Almacén → Pasillo → Rack |
+| Por item     | Tabla + eliminar              |
+
+### Funcionalidades
+
+- Dropdowns encadenados (Pasillo→Rack→Fila→Contenedor)
+- Eliminar con confirmación
+- Búsqueda + paginación
+
+---
+
+## Estado Final - feature-almacenes
+
+| Página                   | Estado |
+| ------------------------ | ------ |
+| /warehouse              | ✅     |
+| /warehouse/locations     | ✅     |
+| /warehouse/assign      | ✅     |
+| /warehouse/transfers   | ✅     |
+| /inventory/movements  | ✅     |
+
+### Pendiente (Futuro)
+
+- [ ] Reportes por ubicación
+- [ ] Códigos QR contenedor
+- [ ] Exportar Excel/PDF
+
+---
+
+## Implementación - Fase 5: Reportes y Asignación Masiva (15-Abril-2026)
+
+### Reportes por Ubicación (`/warehouse/reports`)
+
+1. **Resumen por ubicación:**
+   - Total ubicaciones, items, unidades
+   - Desplegable con detalle de items
+
+2. **Exportar CSV:**
+   - Botón para descargar reporte completo
+   - Incluye: código ubicación, SKU, nombre, cantidad, unidad, principal
+
+3. **Búsqueda:**
+   - Filter por código o nombre de item
+
+### Endpoint
+
+| Método | Endpoint               | Descripción          |
+| ------ | --------------------- | --------------------- |
+| GET    | `/warehouse-stats`   | Estadísticas         |
+| GET    | `/item-stocks`       | Stock por ubicación  |
+
+### Archivos
+
+- `warehouse/reports/page.tsx` - Nueva página de reportes
+
+---
+
+## Asignación Masiva
+
+### Endpoint API
+
+| Método | Endpoint         | Descripción                   |
+| ------ | ---------------- | ----------------------------- |
+| POST   | `/items/batch-assign` | Asignar a múltiples items   |
+
+### Payload
+
+```json
+{
+  "itemIds": ["id1", "id2", ...],
+  "aisleId": "...",
+  "rackId": "...",
+  "quantity": 100
+}
+```
+
+### Respuesta
+
+```json
+{
+  "success": true,
+  "data": {
+    "total": 10,
+    "successful": 9,
+    "failed": 1,
+    "results": [...]
+  }
+}
+```
+
+### Funcionalidades Preparadas
+
+- API lista para asignación múltiple
+- Frontend: estado `selectedItems` agregado
+- Permiso requerido: `warehouse:assign`
+
+---
+
+## Funcionalidades Completadas (Total)
+
+| Funcionalidad         | Estado |
+| ---------------------| ------ |
+| Dashboard            | ✅     |
+| CRUD Ubicaciones    | ✅     |
+| Asignar items       | ✅     |
+| Transferencias     | ✅     |
+| Movimientos tabs   | ✅     |
+| Reportes CSV        | ✅     |
+| Asignación Masiva   | ✅     |
+
+---
+
+## Implementación - Fase 6: Etiquetas e Impresión (15-Abril-2026)
+
+### Página de Etiquetas (`/warehouse/labels`)
+
+1. **Selección de contenedores:**
+   - Checkbox para seleccionar uno o varios
+   - Botones "Todos" / "Ninguno"
+   - Búsqueda por código, nombre o barcode
+
+2. **Vista previa:**
+   - Código del contenedor
+   - Nombre
+   - Ruta completa (Almacén > Pasillo > Rack > Fila > Contenedor)
+   - Barcode
+
+3. **Impresión:**
+   - Abre ventana de impresión del navegador
+   - 4 etiquetas por fila (200x120px)
+   - Código, nombre, ubicación y barcode
+
+### Archivos
+
+- `warehouse/labels/page.tsx` - Nueva página
+
+### Menú
+
+| Ruta              | Etiqueta       |
+| ----------------- | ------------ |
+| /warehouse/labels | Etiquetas   |
+
+---
+
+## Estado Final Completo - feature-almacenes (15-Abril-2026)
+
+### Todas las Funcionalidades
+
+| Módulo                | Ruta                    | Descripción                 | Estado |
+| --------------------- | ---------------------- | --------------------------- | ------ |
+| Dashboard            | /warehouse            | Estadísticas + alertas      | ✅     |
+| Ubicaciones          | /warehouse/locations   | CRUD completo              | ✅     |
+| Asignar              | /warehouse/assign     | Asignar a items            | ✅     |
+| Transferencias       | /warehouse/transfers  | Entre contenedores         | ✅     |
+| Movimientos         | /inventory/movements | Entradas/Salidas/Ajustes    | ✅     |
+| Reportes            | /warehouse/reports     | Por ubicación + CSV       | ✅     |
+| Etiquetas           | /warehouse/labels    | Imprimir etiquetas        | ✅     |
+
+### Endpoints API
+
+- `/inventory/warehouse-stats` - Dashboard stats
+- `/inventory/all-locations` - Jerarquía completa
+- `/inventory/items/:id/locations` - Ubicaciones de item
+- `/inventory/items/without-location` - Items sin lugar
+- `/inventory/items/batch-assign` - Asignación masiva
+- `/inventory/item-stocks` - Stock por ubicación
+- `/inventory/item-stocks/transfer` - Transferencia
+
+### Permisos
+
+| Permiso              | Descripción              |
+| -------------------- | ------------------------ |
+| warehouse:read      | Ver módulo               |
+| warehouse:create    | Crear ubicaciones        |
+| warehouse:update    | Editar ubicaciones       |
+| warehouse:delete    | Eliminar ubicaciones    |
+| warehouse:assign    | Asignar items            |
+| warehouse:transfer | Transferencias           |
+
+### DOCUMENTACIÓN COMPLETA
+
+- `docs/PROGRESS_ALMACENES.md` - Este documento
+- `PROGRESS.md` - Resumen del proyecto

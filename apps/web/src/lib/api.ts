@@ -174,6 +174,8 @@ export const inventoryApi = {
   getCategories: (token?: string) => api.get("/inventory/categories", token),
   getWarehouses: (token?: string) => api.get("/inventory/warehouses", token),
   getStats: (token?: string) => api.get("/inventory/stats", token),
+  getWarehouseStats: (token: string) =>
+    api.get("/inventory/warehouse-stats", token),
   uploadFile: async (
     itemId: string,
     file: File,
@@ -376,4 +378,36 @@ export const inventoryApi = {
     api.delete(`/inventory/items/${itemId}/locations/${stockId}`, token),
   getAllLocations: (token: string) =>
     api.get("/inventory/all-locations", token),
+  getItemsWithoutLocation: (
+    params: { page?: number; limit?: number; search?: string; type?: string },
+    token: string,
+  ) => {
+    const query = new URLSearchParams();
+    if (params.page) query.set("page", String(params.page));
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.search) query.set("search", params.search);
+    if (params.type) query.set("type", params.type);
+    const qs = query.toString();
+    return api.get(
+      `/inventory/items/without-location${qs ? `?${qs}` : ""}`,
+      token,
+    );
+  },
+  getItemsWithLocation: (token: string) => {
+    return api.get("/inventory/item-stocks", token);
+  },
+  batchAssignLocation: (
+    data: {
+      itemIds: string[];
+      aisleId?: string;
+      rackId?: string;
+      rowId?: string;
+      containerId?: string;
+      quantity?: number;
+      isPrimary?: boolean;
+    },
+    token: string,
+  ) => {
+    return api.post("/inventory/items/batch-assign", data, token);
+  },
 };

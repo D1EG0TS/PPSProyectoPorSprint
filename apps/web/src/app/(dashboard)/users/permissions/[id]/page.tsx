@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useAuthStore } from "@/stores/auth.store";
-import { usersApi } from "@/lib/api";
+import { usersApi, rolesApi } from "@/lib/api";
 import {
   Card,
   CardContent,
@@ -14,6 +14,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
 
+interface Role {
+  id: string;
+  name: string;
+  slug: string;
+  level: number;
+  description: string | null;
+}
+
 interface PermissionItem {
   id: string;
   action: string;
@@ -23,6 +31,7 @@ interface PermissionItem {
 }
 
 interface PermissionsData {
+  roleId: string;
   rolePermissions: string[];
   customPermissions: string[];
   permissionsByModule: Record<string, PermissionItem[]>;
@@ -47,6 +56,9 @@ export default function UserPermissionsPage() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("");
+  const [changingRole, setChangingRole] = useState(false);
 
   const userRoleLevel = currentUser?.role?.level ?? 999;
   const canManagePermissions = userRoleLevel <= 2;
@@ -63,7 +75,23 @@ export default function UserPermissionsPage() {
     }
 
     loadPermissions();
+    loadRoles();
   }, [isAuthenticated, canManagePermissions, userId]);
+
+  const loadRoles = async () => {
+    if (!accessToken) return;
+    try {
+      const response = (await rolesApi.list({}, accessToken)) as {
+        success: boolean;
+        data: { items: Role[] };
+      };
+      if (response.success) {
+        setAvailableRoles(response.data.items);
+      }
+    } catch (err) {
+      console.error("Error loading roles:", err);
+    }
+  };
 
   const loadPermissions = async () => {
     if (!accessToken) return;
@@ -145,6 +173,47 @@ export default function UserPermissionsPage() {
     }
   };
 
+  const handleRoleChange = async () => {
+    if (!accessToken || !selectedRoleId) return;
+    if (selectedRoleId === permissionsData?.roleId) return;
+
+    setChangingRole(true);
+    setMessage(null);
+
+    try {
+      const response = (await usersApi.update(
+        userId,
+        { roleId: selectedRoleId },
+        accessToken,
+      )) as { success: boolean; message?: string };
+
+      if (response.success) {
+        setMessage({
+          type: "success",
+          text: "Rol actualizado correctamente",
+        });
+        loadPermissions();
+      } else {
+        setMessage({
+          type: "error",
+          text: response.message || "Error al cambiar rol",
+        });
+      }
+    } catch (err: any) {
+      const errorMsg =
+        err?.response?.data?.error?.message || "Error de conexión";
+      setMessage({ type: "error", text: errorMsg });
+    } finally {
+      setChangingRole(false);
+    }
+  };
+
+  useEffect(() => {
+    if (permissionsData?.roleId && !selectedRoleId) {
+      setSelectedRoleId(permissionsData.roleId);
+    }
+  }, [permissionsData, selectedRoleId]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -171,7 +240,45 @@ export default function UserPermissionsPage() {
           </Button>
           <h1 className="text-2xl font-bold mt-4">Permisos de Usuario</h1>
           <p className="text-muted-foreground">
-            Rol: {permissionsData.roleName} (Nivel {permissionsData.roleLevel})
+            {canManagePermissions && availableRoles.length > 0 ? (
+              <div className="flex items-center gap-4 mt-2">
+                <select
+                  value={selectedRoleId}
+                  onChange={(e) => setSelectedRoleId(e.target.value)}
+                  className="bg-background border border-input rounded-md px-3 py-1.5 text-sm"
+                  disabled={!canManagePermissions}
+                >
+                  {availableRoles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.name} (Nivel {role.level})
+                    </option>
+                  ))}
+                </select>
+                {selectedRoleId !== permissionsData?.roleId && (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={handleRoleChange}
+                    disabled={changingRole}
+                  >
+                    {changingRole ? (
+                      <Icon
+                        name="loader"
+                        className="mr-2 h-4 w-4 animate-spin"
+                      />
+                    ) : (
+                      <Icon name="save" className="mr-2 h-4 w-4" />
+                    )}
+                    Cambiar Rol
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <>
+                Rol: {permissionsData.roleName} (Nivel{" "}
+                {permissionsData.roleLevel})
+              </>
+            )}
           </p>
         </div>
         {canManagePermissions && (

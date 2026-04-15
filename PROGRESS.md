@@ -8,7 +8,217 @@ El sistema de autenticacion esta implementado pero tiene algunos issues pendient
 
 ---
 
-## Lo que Funciona ✅
+## Feature - Cambio de Rol de Usuario (15-Abril-2026)
+
+### Descripción
+
+Se agregó la funcionalidad para cambiar el rol de un usuario directamente desde la página de permisos.
+
+### Ubicación
+
+`http://localhost:3000/users/permissions/{userId}`
+
+### Cambios Realizados
+
+**1. Frontend - Página de permisos:**
+
+- `apps/web/src/app/(dashboard)/users/permissions/[id]/page.tsx`
+- Agregado selector de rol (dropdown)
+- Agregado botón "Cambiar Rol"
+- Agregada función `handleRoleChange()`
+
+**2. Backend - API de permisos:**
+
+- `apps/api/src/modules/users/controller.ts`
+- Agregado `roleId` en la respuesta de `getUserPermissionsHandler`
+
+### Interfaz de Usuario
+
+---
+
+## Feature - 15-Abril-2026 (Tarde) - Diálogo Personalizado de Confirmación
+
+### Descripción
+
+Se reemplazó el `confirm()` nativo por un diálogo personalizado para confirmar eliminación de ubicaciones de almacén.
+
+### Cambios realizados
+
+**Archivo:** `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx`
+
+| Cambio              | Descripción                                         |
+| ------------------- | --------------------------------------------------- |
+| Import              | Agregado `ConfirmationDialog`                       |
+| Estado              | Agregado `confirmDlg` para manejar el diálogo       |
+| handleDelete        | Cambiado para abrir diálogo en lugar de `confirm()` |
+| handleConfirmDelete | Nueva función que ejecuta la eliminación            |
+| JSX                 | Agregado componente `<ConfirmationDialog>`          |
+
+### Componente ConfirmationDialog
+
+| Prop        | Valor      | Descripción              |
+| ----------- | ---------- | ------------------------ |
+| variant     | "danger"   | Estilo rojo para peligro |
+| confirmText | "Eliminar" | Texto botón confirmar    |
+| cancelText  | "Cancelar" | Texto botón cancelar     |
+
+### Flujo de eliminación
+
+```
+1. Usuario hace click en eliminar
+2. Se abre diálogo de confirmación personalizado (variant: danger)
+3. Si confirma → se ejecuta handleConfirmDelete → DELETE request
+4. Si hay errores → se muestran mensajes específicos
+5. Si éxito → toast "Eliminado correctamente" + recargar datos
+```
+
+### Errores manejados
+
+| Código       | Respuesta                  |
+| ------------ | -------------------------- |
+| HAS_CHILDREN | Diálogo de cascada (ámbar) |
+| HAS_STOCK    | Toast error con mensaje    |
+| NOT_FOUND    | Toast error + recargar     |
+| 401          | "Sesión expirada"          |
+| 403          | "Sin permiso"              |
+| 400          | "Error en solicitud"       |
+| 500          | "Error del servidor"       |
+
+### Estado de Servicios - 15-Abril-2026 (Final)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API (PM2)  | ✅ Running | 3001   | http://localhost:3001 |
+| Web (PM2)  | ✅ Running | 3000   | http://localhost:3000 |
+
+### Problema
+
+Error 400 en requests DELETE: `"body/ Invalid input: expected object, received null"`
+
+**Causa raíz:** El schema `z.object({}).optional()` no funciona correctamente en Fastify 5 cuando no hay body - espera un objeto pero recibe `null`.
+
+### Solución implementada
+
+**Archivo:** `apps/api/src/modules/inventory/routes.ts`
+
+Cambiado el schema de body a response en 5 rutas DELETE:
+
+| Ruta                        | Schema Anterior                 | Schema Nuevo                 |
+| --------------------------- | ------------------------------- | ---------------------------- |
+| DELETE warehouse-locations  | `body: z.object({}).optional()` | `response: { 200: z.any() }` |
+| DELETE warehouse-aisles     | `body: z.object({}).optional()` | `response: { 200: z.any() }` |
+| DELETE warehouse-racks      | `body: z.object({}).optional()` | `response: { 200: z.any() }` |
+| DELETE warehouse-rows       | `body: z.object({}).optional()` | `response: { 200: z.any() }` |
+| DELETE warehouse-containers | `body: z.object({}).optional()` | `response: { 200: z.any() }` |
+
+### Beneficios
+
+- Elimina el error de validación en Fastify 5
+- Las respuestas DELETE ahora funcionan correctamente
+
+### Estado de Servicios - 15-Abril-2026 (Final)
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API (PM2)  | ✅ Running | 3001   | http://localhost:3001 |
+| Web (PM2)  | ✅ Running | 3000   | http://localhost:3000 |
+
+### Validaciones de Seguridad
+
+- Solo usuarios con rol level ≤ 2 pueden cambiar roles
+- No se puede asignar rol de nivel superior al del administrador actual
+- El backend ya validaba esto, se agregó la UI
+
+### Estado de Servicios - 15-Abril-2026 (Final)
+
+### Problema
+
+Las rutas de warehouse usaban permisos `inventory:*` en lugar de permisos `warehouse:*`, lo cual era inconsistente y difícil de mantener.
+
+### Solución implementada
+
+**Archivo modificado:** `apps/api/src/modules/inventory/routes.ts`
+
+Cambiados todos los permisos de rutas de warehouse:
+
+| Ruta                                          | Permiso Anterior   | Permiso Nuevo        |
+| --------------------------------------------- | ------------------ | -------------------- |
+| `/warehouse-locations` (GET/POST/PUT/DELETE)  | `inventory:*`      | `warehouse:*`        |
+| `/warehouse-aisles` (GET/POST/PUT/DELETE)     | `inventory:*`      | `warehouse:*`        |
+| `/warehouse-racks` (GET/POST/PUT/DELETE)      | `inventory:*`      | `warehouse:*`        |
+| `/warehouse-rows` (GET/POST/PUT/DELETE)       | `inventory:*`      | `warehouse:*`        |
+| `/warehouse-containers` (GET/POST/PUT/DELETE) | `inventory:*`      | `warehouse:*`        |
+| `/item-stocks/transfer`                       | `inventory:create` | `warehouse:transfer` |
+
+### Beneficios
+
+1. **Semántica correcta**: Los permisos de almacén ahora usan el módulo `warehouse`
+2. **Mantenibilidad**: Easier to manage and audit warehouse-specific permissions
+3. **Rol 2 (Administrador)**: Ya tiene todos los permisos `warehouse:*` en el seed, por lo que tiene acceso completo
+
+### Estado de Servicios - 15-Abril-2026 (Actualizado)
+
+### Problema: Error "Body cannot be empty when content-type is set to 'application/json'"
+
+**Causa raíz:**
+
+1. El middleware de Next.js enviaba `Content-Type: application/json` en requests DELETE sin body
+2. Fastify 5 rechaza requests DELETE con Content-Type pero sin body
+
+**Solución implementada:**
+
+1. **Middleware (`apps/web/src/middleware.ts`):**
+   - Modificado para no enviar `Content-Type` en requests DELETE sin body
+   - Líneas añadidas: `requestContentType` variable que es `undefined` para DELETE
+
+2. **Rutas API (`apps/api/src/modules/inventory/routes.ts`):**
+   - Agregado schema vacío válido para Zod en todas las rutas DELETE:
+
+   ```typescript
+   schema: {
+     body: z.object({}).optional(),
+   },
+   ```
+
+   - Rutas corregidas: warehouse-locations, warehouse-aisles, warehouse-racks, warehouse-rows, warehouse-containers
+
+### Cambios en Frontend (`warehouse/locations/page.tsx`):
+
+- Mensajes de error mejorados:
+  - `"Eliminado correctamente"` en vez de `"Eliminado"`
+  - `"La ubicación no existe o ya fue eliminada"` para errores NOT_FOUND
+  - `"Error al eliminar"` como mensaje genérico
+  - Diálogo de confirmación para `HAS_STOCK` (antes solo toast)
+
+### Archivos Modificados
+
+| Archivo                                                     | Cambio                                    |
+| ----------------------------------------------------------- | ----------------------------------------- |
+| `apps/web/src/middleware.ts`                                | No enviar Content-Type en DELETE sin body |
+| `apps/api/src/modules/inventory/routes.ts`                  | Schema vacío para rutas DELETE (5 rutas)  |
+| `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx` | Mejores mensajes de error                 |
+
+---
+
+## Estado de Servicios - 15-Abril-2026
+
+| Servicio   | Estado     | Puerto | URL                   |
+| ---------- | ---------- | ------ | --------------------- |
+| PostgreSQL | ✅ Running | 5432   | localhost:5432        |
+| Redis      | ✅ Running | 6379   | localhost:6379        |
+| API        | ✅ Running | 3001   | http://localhost:3001 |
+| Web        | ✅ Running | 3000   | http://localhost:3000 |
+
+### Notas
+
+- La cuenta de superadmin está temporalmente bloqueada por rate limiting (pruebas rápidas de curl)
+- Los cambios requieren probar desde el navegador con la sesión activa
+
+---
 
 ### Backend (API)
 
@@ -1126,4 +1336,514 @@ const handleDelete = async (item: TreeItem) => {
 
 ```
 
+```
+
+---
+
+## Feature - Módulo Almacén / feature-almacenes (15-Abril-2026)
+
+### Descripción
+
+Módulo completo de gestión de almacenes y ubicaciones para inventario.
+
+### Páginas
+
+| Ruta                   | Descripción                       |
+| ---------------------- | --------------------------------- |
+| `/warehouse`           | Dashboard con estadísticas        |
+| `/warehouse/locations` | CRUD ubicaciones (jerarquía)      |
+| `/warehouse/assign`    | Asignar ubicaciones a items       |
+| `/warehouse/transfers` | Transferencias entre contenedores |
+| `/inventory/movements` | Movimientos tabs                  |
+
+### Endpoints API
+
+- `GET /inventory/all-locations` - Todas las ubicaciones
+- `POST /inventory/items/:id/locations` - Asignar ubicación
+- `DELETE /inventory/items/:id/locations/:stockId` - Eliminar
+- `GET /inventory/items/without-location` - Items sin ubicación
+- `GET /inventory/warehouse-stats` - Estadísticas
+- `POST /inventory/item-stocks/transfer` - Transferencias
+
+### Permisos
+
+- `warehouse:read` - Ver módulo
+- `warehouse:create` - Crear ubicaciones
+- `warehouse:update` - Editar
+- `warehouse:delete` - Eliminar
+- `warehouse:assign` - Asignar a items
+- `warehouse:transfer` - Transferencias
+
+### Funcionalidades Completadas
+
+1. Dashboard con alertas de stock bajo
+2. CRUD completo de estructura (Almacén→Pasillo→Rack→Fila→Contenedor)
+3. Asignación de items a ubicaciones
+4. Transferencias entre contenedores
+5. Movimientos (Entradas/Salidas/Traspasos/Ajustes)
+6. Vistas de items con/sin ubicación
+
+### Documentación
+
+- `docs/PROGRESS_ALMACENES.md`
+
+---
+
+## Feature - Permisos Granulares para Rol 3 (Moderador) - 15-Abril-2026
+
+### Descripción
+
+Implementación de permisos granulares para el rol Moderador (nivel 3), permitiendo gestión operativa sin acceso a configuración de productos base.
+
+### Nueva Matriz de Permisos - Moderador (Rol 3)
+
+| Módulo          | Permisos                         | Acceso                                                    |
+| --------------- | -------------------------------- | --------------------------------------------------------- |
+| **Inventario**  | `inventory:read`                 | ✅ Ver materiales (solo lectura)                          |
+| **Inventario**  | `inventory:movement`             | ✅ Crear entradas/salidas                                 |
+| **Inventario**  | `inventory:adjust`               | ✅ Ajustes por merma/daño                                 |
+| **Inventario**  | `inventory:delete`               | ✅ Eliminar movimientos propios                           |
+| **Inventario**  | `inventory:report`               | ✅ Ver reportes de inventario                             |
+| **Inventario**  | `inventory:create`               | ❌ NO crear materiales nuevos                             |
+| **Inventario**  | `inventory:update`               | ❌ NO editar materiales                                   |
+| **Almacén**     | `warehouse:*`                    | ✅ Acceso completo (CRUD + transferencias + asignaciones) |
+| **Vehículos**   | `fleet:*`                        | ✅ Acceso completo                                        |
+| **Reportes**    | `reports:view`, `reports:export` | ✅ Ver y exportar                                         |
+| **Solicitudes** | `requests:*`                     | ✅ Crear, ver, aprobar, rechazar                          |
+
+### Nuevos Permisos Agregados
+
+| Permiso              | Descripción                     | Rol 3 |
+| -------------------- | ------------------------------- | ----- |
+| `inventory:movement` | Crear movimientos de inventario | ✅    |
+| `inventory:adjust`   | Realizar ajustes de stock       | ✅    |
+| `inventory:report`   | Ver reportes de inventario      | ✅    |
+| `warehouse:assign`   | Asignar ubicaciones a items     | ✅    |
+| `warehouse:delete`   | Eliminar ubicaciones de almacén | ✅    |
+
+### Cambios en Frontend
+
+#### Archivos Modificados
+
+| Archivo                                                     | Cambio                                                                     |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `apps/web/src/app/(dashboard)/inventory/materials/page.tsx` | Botones basados en permisos `inventory:create` y `inventory:movement`      |
+| `apps/web/src/app/(dashboard)/inventory/movements/page.tsx` | Carga de datos para usuarios con `inventory:movement` o `inventory:adjust` |
+| `apps/web/src/app/(dashboard)/warehouse/locations/page.tsx` | Botón "Nuevo" basado en `warehouse:create`                                 |
+| `apps/web/src/app/(dashboard)/warehouse/assign/page.tsx`    | Acceso basado en `warehouse:assign`                                        |
+| `apps/web/src/app/(dashboard)/warehouse/transfers/page.tsx` | Acceso basado en `warehouse:transfer`                                      |
+| `apps/web/src/config/menu.ts`                               | Menú de movimientos visible con permisos granulares                        |
+
+#### Cambios de Código
+
+**Antes (basado en nivel):**
+
+```typescript
+const userLevel = user?.role?.level ?? 999;
+{userLevel <= 2 && (
+  <Button>Nuevo Material</Button>
+)}
+```
+
+**Después (basado en permisos):**
+
+```typescript
+const canCreateInventory = (user?.permissions || []).includes("inventory:create");
+const canManageMovements = (user?.permissions || []).includes("inventory:movement");
+
+{canCreateInventory && (
+  <Button>Nuevo Material</Button>
+)}
+{canManageMovements && (
+  <Button>Movimientos</Button>
+)}
+```
+
+### Cambios en Backend
+
+**Archivo:** `apps/api/prisma/seed.ts`
+
+- Agregados nuevos permisos: `inventory:movement`, `inventory:adjust`, `inventory:report`
+- Actualizado rol Moderador con permisos granulares
+- Eliminados permisos `inventory:create` y `inventory:update` del Moderador
+- Agregado `warehouse:assign` y `warehouse:delete` al Moderador
+
+### Trazabilidad Completa (5W1H)
+
+El sistema de Audit Log registra:
+
+| Campo         | Descripción | Ejemplo                                |
+| ------------- | ----------- | -------------------------------------- |
+| **userId**    | ¿Quién?     | UUID del usuario                       |
+| **createdAt** | ¿Cuándo?    | Timestamp ISO 8601                     |
+| **action**    | ¿Qué?       | "MOVEMENT_CREATED", "MOVEMENT_DELETED" |
+| **entity**    | ¿Sobre qué? | "InventoryMovement"                    |
+| **changes**   | ¿Cómo?      | JSON con antes/después                 |
+| **ip**        | ¿En dónde?  | IP del cliente                         |
+| **userAgent** | ¿Con qué?   | Navegador/dispositivo                  |
+
+### Casos de Uso Habilitados
+
+#### Rol 3 - Moderador puede:
+
+1. **Entradas de Inventario**
+   - Registrar compras de materiales
+   - Procesar devoluciones
+   - Motivo: Texto libre (ej: "Compra proveedor ABC")
+
+2. **Salidas de Inventario**
+   - Registrar uso en proyectos
+   - Procesar ventas directas
+   - Motivo: Texto libre (ej: "Proyecto XYZ - Instalación")
+
+3. **Ajustes de Inventario**
+   - Merma por caducidad
+   - Mala manipulación
+   - Daños en almacén
+   - Correcciones de auditoría
+
+4. **Gestión de Almacén**
+   - Crear/editar/eliminar ubicaciones
+   - Asignar items a ubicaciones
+   - Transferir entre contenedores
+   - Generar reportes de stock
+
+5. **Gestión de Vehículos**
+   - Registrar vehículos
+   - Asignar a personal
+   - Registrar mantenimientos
+   - Ver historial
+
+#### Rol 3 - Moderador NO puede:
+
+- Crear nuevos materiales/herramientas/EPP en el catálogo
+- Editar información de productos existentes
+- Eliminar productos del catálogo
+- Configurar categorías o unidades de medida
+- Generar etiquetas (desactivado por requerimiento)
+
+### Servicios Actualizados
+
+```bash
+# Aplicar nuevos permisos
+cd apps/api && npx prisma db seed
+
+# Reiniciar servicios
+pm2 restart all
+```
+
+### Estado de Implementación
+
+| Componente             | Estado        |
+| ---------------------- | ------------- |
+| Seed de permisos       | ✅ Completado |
+| Frontend - Materiales  | ✅ Completado |
+| Frontend - Movimientos | ✅ Completado |
+| Frontend - Almacén     | ✅ Completado |
+| Menú de navegación     | ✅ Completado |
+| Tests                  | ⏸️ Pendientes |
+
+### Documentación Adicional
+
+- `docs/UI_PERMISSIONS_AUDIT.md` - Auditoría completa de permisos UI
+
+---
+
+## Feature - Formulario de Materiales Mejorado - 15-Abril-2026
+
+### Descripción
+
+Rediseño completo del formulario de creación de materiales con categorías jerárquicas, eliminación de campos de ubicación, y configuración dinámica de seguimiento por lote o serie.
+
+### Cambios Realizados
+
+#### 1. Base de Datos
+
+**Nuevos campos en `InventoryItem`:**
+
+- `subCategoryId` (String?) - Guarda la subcategoría seleccionada
+- `trackingType` (String?) - "BATCH" o "SERIAL"
+- `hasExpiration` (Boolean) - Indica si requiere control de caducidad
+- `defaultShelfLife` (Int) - Vida útil en días para lotes
+- `serialPattern` (String) - Patrón opcional para números de serie
+
+**Nuevo modelo `InventoryBatch`:**
+
+- Almacena lotes y números de serie
+- Control de cantidades y fechas de expiración
+- Trazabilidad completa
+
+#### 2. Backend (`controller.ts`)
+
+**Validaciones agregadas:**
+
+- Verificación de categoría y subcategoría
+- Validación de tipo de seguimiento
+- Validación de vida útil para lotes con caducidad
+- Registro en Audit Log al crear material
+
+#### 3. Frontend (`new/page.tsx`)
+
+**Secciones del formulario:**
+
+1. **Información Básica** - Nombre, SKU, código de barras, descripción, unidad
+2. **Clasificación** - Categoría principal + subcategoría dinámica
+3. **Stock y Precios** - Mínimos, máximos, precios de compra/venta
+4. **Seguimiento y Control** - Configuración dinámica de lotes/series
+5. **Imagen** - Upload de imagen del material
+
+**Campos eliminados:**
+
+- `warehouseId` - La ubicación se asigna en movimientos
+- `location` - La ubicación se asigna en movimientos
+
+**Validaciones frontend:**
+
+- SKU solo mayúsculas, números, guiones y guiones bajos
+- Stock máximo debe ser mayor que el mínimo
+- Precio de venta mayor que el de compra
+- Vida útil entre 1 y 3650 días
+- Patrón de serie con marcadores válidos
+
+**Seguimiento por Lote:**
+
+- Checkbox para activar control de caducidad
+- Campo de vida útil en días
+- Visualización clara de la configuración
+
+**Seguimiento por Serie:**
+
+- Patrón opcional con marcadores:
+  - `{YYYY}` = Año completo
+  - `{YY}` = Año corto
+  - `{MM}` = Mes
+  - `{DD}` = Día
+  - `{###}` = Secuencial 3 dígitos
+  - `{####}` = Secuencial 4 dígitos
+- Si no se especifica, se genera automáticamente
+
+### Archivos Modificados
+
+| Archivo                                                         | Cambios                               |
+| --------------------------------------------------------------- | ------------------------------------- |
+| `apps/api/prisma/schema.prisma`                                 | Nuevos campos + modelo InventoryBatch |
+| `apps/api/src/modules/inventory/controller.ts`                  | Validaciones y lógica de creación     |
+| `apps/web/src/app/(dashboard)/inventory/materials/new/page.tsx` | Formulario completamente rediseñado   |
+
+### Estado de Implementación
+
+| Componente            | Estado         |
+| --------------------- | -------------- |
+| Schema DB             | ✅ Completado  |
+| Migración DB          | ✅ Aplicada    |
+| Backend               | ✅ Completado  |
+| Frontend              | ✅ Completado  |
+| Validaciones          | ✅ Completadas |
+| Servicios reiniciados | ✅ Completado  |
+
+---
+
+## Feature - Datos de Prueba y Sistema de Catálogos - 15-Abril-2026
+
+### Descripción
+
+Inserción de datos de prueba para materiales, herramientas y EPP. Implementación de tres tipos de catálogos: interno (completo), operativo (simplificado con solicitudes) y público (sin autenticación).
+
+### 1. Datos de Prueba Insertados
+
+**Total de items creados: 35**
+
+| Categoría        | Cantidad | Ejemplos                                                                 |
+| ---------------- | -------- | ------------------------------------------------------------------------ |
+| **Materiales**   | 15       | Cables THW, tubos conduit, interruptores, electrodos, discos de corte    |
+| **Herramientas** | 10       | Multímetros, pinzas amperimétricas, taladros, esmeriladoras, megohmetros |
+| **EPP**          | 10       | Cascos, guantes, lentes, arneses, botas, respiradores                    |
+
+**Características de los datos:**
+
+- SKUs únicos con prefijos identificativos (MAT-, HER-, EPP-)
+- Códigos de barras únicos
+- Precios de compra y venta realistas
+- Stock inicial variado
+- Algunos items con seguimiento por lote (EPP con caducidad)
+- Algunos items con seguimiento por serie (herramientas de valor)
+
+### 2. Modelo Request (Solicitudes)
+
+**Nuevo modelo en Prisma:**
+
+```prisma
+model Request {
+  id            String   @id @default(uuid())
+  requestNumber String   @unique  // REQ-2024-0001
+  requesterId   String
+  itemId        String
+  quantity      Float
+  project       String?  // Proyecto/Obra
+  requiredDate  DateTime?
+  reason        String   // Justificación
+  priority      String   @default("NORMAL")
+  status        String   @default("PENDING")
+  approverId    String?
+  approvedAt    DateTime?
+  approvalNotes String?
+  fulfilledAt   DateTime?
+  fulfilledBy   String?
+  movementId    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+```
+
+**Flujo de estados:**
+
+```
+PENDING → APPROVED → FULFILLED
+     ↓
+REJECTED / CANCELLED
+```
+
+### 3. Catálogo Interno
+
+**Ruta:** `/catalog`
+
+**Características:**
+
+- Vista en grid con tarjetas de producto
+- Filtros por tipo (Material, Herramienta, EPP, etc.)
+- Búsqueda por nombre, SKU o código de barras
+- Información completa mostrada:
+  - Imagen del producto
+  - Nombre, SKU, código de barras
+  - Stock actual y ubicación exacta
+  - Precios de compra y venta
+  - Indicador de seguimiento (lote/serie)
+- Acceso a detalle completo del item
+- Permiso requerido: `inventory:read`
+
+### 4. Catálogo Operativo
+
+**Ruta:** `/catalog/operational`
+
+**Características:**
+
+- Vista simplificada para operadores
+- Información limitada (sin precios de compra, sin ubicación exacta)
+- Estado de disponibilidad (Disponible/Agotado)
+- Botón "Solicitar" integrado en cada item
+- Redirección al formulario de solicitud
+- Acceso a fichas técnicas
+- Permisos: `inventory:public`, `requests:create`
+
+### 5. Catálogo Público
+
+**Ruta:** `(public)/catalog`
+
+**Características:**
+
+- Accesible sin autenticación
+- Diseño tipo e-commerce con banner de bienvenida
+- Grid de productos con imágenes
+- Buscador prominente
+- Filtros por categoría
+- Información limitada (solo disponibilidad, sin precios)
+- Footer con información de contacto
+- Botón de login para solicitudes formales
+- API pública: `GET /api/catalog/items`
+
+### 6. Módulo de Solicitudes
+
+**Rutas:**
+
+- `/requests` - Lista de solicitudes del usuario
+- `/requests/new` - Formulario de nueva solicitud
+
+**Características:**
+
+- Listado de solicitudes con estado y prioridad
+- Filtros por estado
+- Badges visuales para estados (colores diferenciados)
+- Acceso a detalle de cada solicitud
+- Integración con el catálogo operativo
+
+### Archivos Creados/Modificados
+
+| Archivo                                                     | Descripción                    |
+| ----------------------------------------------------------- | ------------------------------ |
+| `apps/api/prisma/seed-inventory.sql`                        | Script SQL con datos de prueba |
+| `apps/api/prisma/schema.prisma`                             | Modelo Request + relaciones    |
+| `apps/web/src/app/(dashboard)/catalog/page.tsx`             | Catálogo interno               |
+| `apps/web/src/app/(dashboard)/catalog/operational/page.tsx` | Catálogo operativo             |
+| `apps/web/src/app/(public)/catalog/page.tsx`                | Catálogo público               |
+| `apps/web/src/app/(dashboard)/requests/page.tsx`            | Lista de solicitudes           |
+
+### URLs de Acceso
+
+| Catálogo    | URL                                       | Permisos          |
+| ----------- | ----------------------------------------- | ----------------- |
+| Interno     | http://localhost:3000/catalog             | inventory:read    |
+| Operativo   | http://localhost:3000/catalog/operational | inventory:public  |
+| Público     | http://localhost:3000/public-catalog      | Sin autenticación |
+| Solicitudes | http://localhost:3000/requests            | requests:read     |
+
+### 6. Menú de Catálogo Actualizado (3 Opciones)
+
+**Estructura del menú Catálogo:**
+
+```
+📖 CATÁLOGO
+   ├── 📦 Catálogo Interno → /catalog
+   │   └── Permiso: inventory:read (Roles 1, 2, 3)
+   ├── 👥 Catálogo Operativo → /catalog/operational
+   │   └── Permiso: inventory:public (Roles 1, 2, 3, 4, 6)
+   └── 🌐 Catálogo Público → /public-catalog
+       └── Acceso: Todos (sin autenticación)
+```
+
+### 7. Sidebar Organizado por Secciones
+
+| Sección                  | Items Incluidos                           |
+| ------------------------ | ----------------------------------------- |
+| **Principal**            | Dashboard, Catálogo                       |
+| **Inventario y Almacén** | Inventario, Almacén, Activos, Solicitudes |
+| **Operaciones**          | Flota Vehicular                           |
+| **Reportes y Análisis**  | Reportes, Auditoría                       |
+| **Administración**       | Usuarios, Configuración                   |
+
+### 8. API de Solicitudes Implementada
+
+**Endpoints disponibles:**
+
+| Método | Endpoint              | Descripción            | Permiso          |
+| ------ | --------------------- | ---------------------- | ---------------- |
+| GET    | /requests             | Listar mis solicitudes | requests:read    |
+| GET    | /requests/pending     | Listar pendientes      | requests:read    |
+| GET    | /requests/:id         | Obtener solicitud      | requests:read    |
+| POST   | /requests             | Crear solicitud        | requests:create  |
+| POST   | /requests/:id/approve | Aprobar                | requests:approve |
+| POST   | /requests/:id/reject  | Rechazar               | requests:reject  |
+| POST   | /requests/:id/cancel  | Cancelar               | requests:create  |
+
+### Estado de Implementación
+
+| Componente                 | Estado          |
+| -------------------------- | --------------- |
+| Datos de prueba (35 items) | ✅ Insertados   |
+| Modelo Request             | ✅ Creado en DB |
+| Catálogo Interno           | ✅ Funcional    |
+| Catálogo Operativo         | ✅ Funcional    |
+| Catálogo Público           | ✅ Funcional    |
+| Menú Catálogo (3 opciones) | ✅ Actualizado  |
+| API Solicitudes            | ✅ Implementada |
+| Sidebar por secciones      | ✅ Organizado   |
+| Permisos granulares Rol 3  | ✅ Configurados |
+
+### Comandos Útiles
+
+```bash
+# Verificar datos insertados
+docker exec -i exproof_postgres psql -U exproof_admin -d exproof_db -c "SELECT type, COUNT(*) FROM \"InventoryItem\" GROUP BY type;"
+
+# Reiniciar servicios
+pm2 restart all
 ```

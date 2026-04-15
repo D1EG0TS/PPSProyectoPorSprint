@@ -20,6 +20,7 @@ import { auditRoutes } from "./modules/audit/routes";
 import { roleRoutes } from "./modules/roles/routes";
 import { permissionRoutes } from "./modules/permissions/routes";
 import { inventoryRoutes } from "./modules/inventory/routes";
+import { requestRoutes } from "./modules/requests/routes";
 import { authPlugin } from "./plugins/auth";
 import { registerRateLimitPlugin } from "./plugins/rate-limit";
 
@@ -125,6 +126,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await appWithProvider.register(roleRoutes, { prefix: "/roles" });
   await appWithProvider.register(permissionRoutes, { prefix: "/permissions" });
   await appWithProvider.register(inventoryRoutes, { prefix: "/inventory" });
+  await appWithProvider.register(requestRoutes, { prefix: "/requests" });
 
   appWithProvider.setErrorHandler((error: FastifyError, request, reply) => {
     appWithProvider.log.error(error);

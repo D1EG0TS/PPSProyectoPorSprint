@@ -41,31 +41,26 @@ export async function middleware(request: NextRequest) {
   const token = extractToken(request);
   const cookieHeader = request.headers.get("Cookie") || "";
 
-  console.log("[Middleware] Processing:", request.method, apiUrl);
-  console.log(
-    "[Middleware] Token extracted:",
-    token ? `${token.substring(0, 20)}...` : "NONE",
-  );
-  console.log("[Middleware] Cookies:", cookieHeader.substring(0, 100));
-
   let body: string | undefined;
-  if (request.method !== "GET" && request.method !== "HEAD") {
+  if (request.method === "POST" || request.method === "PUT") {
     body = await request.text();
   }
+
+  const contentType = body ? "application/json" : undefined;
+  const requestContentType =
+    request.method === "DELETE" && !body ? undefined : contentType;
 
   try {
     const apiResponse = await fetch(apiUrl, {
       method: request.method,
       headers: {
-        "Content-Type": "application/json",
+        ...(requestContentType ? { "Content-Type": requestContentType } : {}),
         Accept: "application/json",
         Authorization: token ? `Bearer ${token}` : "",
         Cookie: cookieHeader,
       },
       body,
     });
-
-    console.log("[Middleware] API Response Status:", apiResponse.status);
 
     const responseText = await apiResponse.text();
 

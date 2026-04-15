@@ -9,6 +9,12 @@ import { useAuthStore } from "@/stores/auth.store";
 import { menuConfig, filterMenuByPermissions, MenuItem } from "@/config/menu";
 import { Icon, IconName } from "@/components/icons";
 
+// Definición de secciones del menú
+interface MenuSection {
+  title: string;
+  items: MenuItem[];
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const { sidebarCollapsed, sidebarOpen, setSidebarOpen } = useLayoutStore();
@@ -21,6 +27,43 @@ export function Sidebar() {
     () => filterMenuByPermissions(menuConfig, permissions, roleLevel),
     [permissions, roleLevel],
   );
+
+  // Organizar menú en secciones
+  const menuSections: MenuSection[] = useMemo(() => {
+    const sections: MenuSection[] = [
+      {
+        title: "Principal",
+        items: filteredMenu.filter((item) =>
+          ["dashboard", "catalog"].includes(item.id),
+        ),
+      },
+      {
+        title: "Inventario y Almacén",
+        items: filteredMenu.filter((item) =>
+          ["inventory", "warehouse", "assets", "requests"].includes(item.id),
+        ),
+      },
+      {
+        title: "Operaciones",
+        items: filteredMenu.filter((item) => ["vehicles"].includes(item.id)),
+      },
+      {
+        title: "Reportes y Análisis",
+        items: filteredMenu.filter((item) =>
+          ["reports", "audit"].includes(item.id),
+        ),
+      },
+      {
+        title: "Administración",
+        items: filteredMenu.filter((item) =>
+          ["users", "settings"].includes(item.id),
+        ),
+      },
+    ];
+
+    // Filtrar secciones vacías
+    return sections.filter((section) => section.items.length > 0);
+  }, [filteredMenu]);
 
   return (
     <>
@@ -55,16 +98,31 @@ export function Sidebar() {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 scrollbar-thin">
-          <ul className="space-y-1">
-            {filteredMenu.map((item) => (
-              <SidebarItem
-                key={item.id}
-                item={item}
-                pathname={pathname}
-                collapsed={sidebarCollapsed}
-              />
-            ))}
-          </ul>
+          {menuSections.map((section, sectionIndex) => (
+            <div
+              key={`${section.title}-${sectionIndex}`}
+              className={cn("mb-4", sectionIndex > 0 && "mt-6")}
+            >
+              {!sidebarCollapsed && (
+                <h3 className="px-3 mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  {section.title}
+                </h3>
+              )}
+              {sidebarCollapsed && sectionIndex > 0 && (
+                <div className="mx-3 mb-2 border-t border-gray-200 dark:border-gray-700" />
+              )}
+              <ul className="space-y-1">
+                {section.items.map((item) => (
+                  <SidebarItem
+                    key={item.id}
+                    item={item}
+                    pathname={pathname}
+                    collapsed={sidebarCollapsed}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         <div className="p-4 border-t border-gray-200 dark:border-gray-700">

@@ -39,6 +39,17 @@ export const menuConfig: MenuItem[] = [
         requiredLevel: 2,
       },
       {
+        id: "inventory-movements",
+        label: "Movimientos",
+        icon: "arrows-left-right",
+        route: "/inventory/movements",
+        requiredPermissions: [
+          "inventory:movement",
+          "inventory:adjust",
+          "inventory:read",
+        ],
+      },
+      {
         id: "inventory-tools",
         label: "Herramientas",
         icon: "wrench",
@@ -71,7 +82,11 @@ export const menuConfig: MenuItem[] = [
         label: "Movimientos",
         icon: "arrows-left-right",
         route: "/inventory/movements",
-        requiredPermissions: ["inventory:read"],
+        requiredPermissions: [
+          "inventory:movement",
+          "inventory:adjust",
+          "inventory:read",
+        ],
       },
       {
         id: "inventory-deleted",
@@ -97,11 +112,32 @@ export const menuConfig: MenuItem[] = [
         requiredPermissions: ["warehouse:read"],
       },
       {
+        id: "warehouse-assign",
+        label: "Asignar Ubicaciones",
+        icon: "package",
+        route: "/warehouse/assign",
+        requiredPermissions: ["warehouse:assign"],
+      },
+      {
         id: "warehouse-transfers",
         label: "Transferencias",
         icon: "truck",
         route: "/warehouse/transfers",
         requiredPermissions: ["warehouse:read", "warehouse:create"],
+      },
+      {
+        id: "warehouse-reports",
+        label: "Reportes",
+        icon: "bar-chart",
+        route: "/warehouse/reports",
+        requiredPermissions: ["warehouse:read"],
+      },
+      {
+        id: "warehouse-labels",
+        label: "Etiquetas",
+        icon: "printer",
+        route: "/warehouse/labels",
+        requiredPermissions: ["warehouse:read"],
       },
     ],
   },
@@ -225,6 +261,29 @@ export const menuConfig: MenuItem[] = [
     icon: "book-open",
     route: "/catalog",
     requiredPermissions: [],
+    children: [
+      {
+        id: "catalog-internal",
+        label: "Catálogo Interno",
+        icon: "package",
+        route: "/catalog",
+        requiredPermissions: ["inventory:read"],
+      },
+      {
+        id: "catalog-operational",
+        label: "Catálogo Operativo",
+        icon: "users",
+        route: "/catalog/operational",
+        requiredPermissions: ["inventory:public"],
+      },
+      {
+        id: "catalog-public",
+        label: "Catálogo Público",
+        icon: "globe",
+        route: "/public-catalog",
+        requiredPermissions: [],
+      },
+    ],
   },
   {
     id: "users",

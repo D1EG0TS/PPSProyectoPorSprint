@@ -37,6 +37,8 @@ model User {
   passwordResets PasswordReset[]
   emailVerifications EmailVerification[]
   customPermissions UserPermission[]
+  requests       Request[] @relation("RequestRequester")
+  approvedRequests Request[] @relation("RequestApprover")
 
   @@index([email])
   @@index([roleId])
@@ -220,9 +222,10 @@ model InventoryCategory {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  parent      InventoryCategory? @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children    InventoryCategory[] @relation("CategoryHierarchy")
-  items       InventoryItem[]
+  parent          InventoryCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children        InventoryCategory[] @relation("CategoryHierarchy")
+  items           InventoryItem[]
+  subCategoryItems InventoryItem[]    @relation("SubCategory")
 
   @@index([type])
   @@index([parentId])
@@ -236,6 +239,7 @@ model InventoryItem {
   barcode       String?
   description   String?
   categoryId    String
+  subCategoryId String?  // Guardado separado para búsqueda en catálogo
   type          String   // "material", "tool", "measurement", "epp", "it"
   unit          String   // abreviatura de unidad (ej: "pza", "kg")
   unitId        String?  // opcional: referencia a InventoryUnit
@@ -246,7 +250,13 @@ model InventoryItem {
   purchasePrice Decimal? @db.Decimal(10, 2)
   salePrice     Decimal? @db.Decimal(10, 2)
   isActive      Boolean  @default(true)
+  
+  // Seguimiento y control
   requiresTracking Boolean @default(false)
+  trackingType     String? // "BATCH" | "SERIAL"
+  hasExpiration    Boolean @default(false)
+  defaultShelfLife Int?    // Días de vida útil para lotes
+  serialPattern    String? // Patrón opcional para números de serie
   
   // Soft delete and traceability
   deletedAt     DateTime?
@@ -262,17 +272,22 @@ model InventoryItem {
   createdBy    String?
   updatedBy    String?
 
-  category     InventoryCategory @relation(fields: [categoryId], references: [id])
-  unitRef      InventoryUnit?    @relation(fields: [unitId], references: [id])
+  category     InventoryCategory  @relation(fields: [categoryId], references: [id])
+  subCategory  InventoryCategory? @relation("SubCategory", fields: [subCategoryId], references: [id])
+  unitRef      InventoryUnit?     @relation(fields: [unitId], references: [id])
   movements    InventoryMovement[]
   adjustments  InventoryAdjustment[]
   stocks       ItemLocationStock[]
+  batches      InventoryBatch[]
+  requests     Request[]
 
   @@index([categoryId])
+  @@index([subCategoryId])
   @@index([unitId])
   @@index([sku])
   @@index([type])
   @@index([isActive, deletedAt])
+  @@index([requiresTracking])
 }
 
 model InventoryWarehouse {
@@ -384,7 +399,6 @@ model WarehouseAisle {
   locationId      String
   name            String   // "Pasillo A"
   code            String   @unique // "ALM-01-A"
-  coordinateX     Int      @default(0) // GPS interno X
   description     String?
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
@@ -402,7 +416,6 @@ model WarehouseRack {
   aisleId         String
   name            String   // "Rack 1"
   code            String   @unique // "ALM-01-A-1"
-  coordinateY     Int      @default(0) // GPS interno Y
   description     String?
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
@@ -420,7 +433,6 @@ model WarehouseRow {
   rackId          String
   name            String   // "Fila 1"
   code            String   @unique // "ALM-01-A-1-1"
-  coordinateZ     Int      @default(0) // GPS interno Z
   description     String?
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
@@ -481,4 +493,86 @@ model ItemLocationStock {
   @@index([itemId])
   @@index([containerId])
   @@index([isPrimary])
+}
+
+// ============================================================================
+// INVENTORY BATCH - Lotes y números de serie
+// ============================================================================
+
+model InventoryBatch {
+  id               String    @id @default(uuid())
+  itemId           String
+  batchNumber      String    // Número de lote (ej: "LOT-2024-001")
+  serialNumber     String?   // Solo si trackingType = "SERIAL"
+
+  // Cantidades
+  quantity         Float     @default(0)
+  remainingQty     Float     @default(0) // Cantidad restante
+
+  // Fechas (para lotes con caducidad)
+  manufacturedDate DateTime?
+  expirationDate   DateTime?
+
+  // Estado
+  status           String    @default("ACTIVE") // ACTIVE, EXPIRED, DEPLETED
+
+  // Trazabilidad
+  createdAt        DateTime  @default(now())
+  createdBy        String?
+
+  // Relaciones
+  item             InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@index([batchNumber])
+  @@index([expirationDate])
+  @@index([status])
+  @@index([serialNumber])
+}
+
+// ============================================================================
+// REQUESTS - Solicitudes de materiales, herramientas y EPP
+// ============================================================================
+
+model Request {
+  id            String   @id @default(uuid())
+  requestNumber String   @unique // REQ-2024-0001
+
+  // Quién solicita
+  requesterId   String
+  requester     User     @relation("RequestRequester", fields: [requesterId], references: [id])
+
+  // Item solicitado
+  itemId        String
+  item          InventoryItem @relation(fields: [itemId], references: [id])
+
+  // Detalles de la solicitud
+  quantity      Float
+  project       String?  // Proyecto/Obra
+  requiredDate  DateTime?
+  reason        String   // Motivo/Justificación
+  priority      String   @default("NORMAL") // LOW, NORMAL, HIGH, CRITICAL
+
+  // Estado del flujo
+  status        String   @default("PENDING") // PENDING, APPROVED, REJECTED, FULFILLED, CANCELLED
+
+  // Aprobación
+  approverId    String?
+  approver      User?    @relation("RequestApprover", fields: [approverId], references: [id])
+  approvedAt    DateTime?
+  approvalNotes String?
+
+  // Cumplimiento
+  fulfilledAt   DateTime?
+  fulfilledBy   String?
+  movementId    String?  // Referencia al movimiento de salida
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([requesterId])
+  @@index([itemId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([priority])
 }

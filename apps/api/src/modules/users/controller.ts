@@ -549,6 +549,7 @@ export async function getUserPermissionsHandler(
   return reply.send({
     success: true,
     data: {
+      roleId: targetUser.role.id,
       rolePermissions,
       customPermissions,
       permissionsByModule,
@@ -641,7 +642,9 @@ export async function updateUserPermissionsHandler(
   const customPermissions = updatedUser!.customPermissions.map(
     (p) => `${p.permission.module}:${p.permission.action}`,
   );
-  const effectivePermissions = [...new Set([...rolePermissions, ...customPermissions])];
+  const effectivePermissions = [
+    ...new Set([...rolePermissions, ...customPermissions]),
+  ];
 
   return reply.send({
     success: true,

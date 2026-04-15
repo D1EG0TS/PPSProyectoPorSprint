@@ -98,6 +98,7 @@ export async function createInventoryItemHandler(
     barcode?: string;
     description?: string;
     categoryId: string;
+    subCategoryId?: string;
     type: string;
     unit: string;
     unitEquivalence?: number;
@@ -105,11 +106,73 @@ export async function createInventoryItemHandler(
     maxStock?: number;
     purchasePrice?: number;
     salePrice?: number;
-    warehouseId?: string;
-    location?: string;
     requiresTracking?: boolean;
+    trackingType?: "BATCH" | "SERIAL";
+    hasExpiration?: boolean;
+    defaultShelfLife?: number;
+    serialPattern?: string;
   };
 
+  // Validaciones de seguimiento
+  if (data.requiresTracking) {
+    if (!data.trackingType) {
+      return reply.status(400).send({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Debes especificar el tipo de seguimiento (BATCH o SERIAL)",
+        },
+      });
+    }
+
+    if (
+      data.trackingType === "BATCH" &&
+      data.hasExpiration &&
+      (!data.defaultShelfLife || data.defaultShelfLife < 1)
+    ) {
+      return reply.status(400).send({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message:
+            "Debes especificar la vida útil (en días) para lotes con caducidad",
+        },
+      });
+    }
+  }
+
+  // Verificar que la categoría existe
+  const category = await prisma.inventoryCategory.findUnique({
+    where: { id: data.categoryId },
+  });
+  if (!category) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "INVALID_CATEGORY",
+        message: "La categoría seleccionada no existe",
+      },
+    });
+  }
+
+  // Verificar subcategoría si se proporciona
+  if (data.subCategoryId) {
+    const subCategory = await prisma.inventoryCategory.findUnique({
+      where: { id: data.subCategoryId },
+    });
+    if (!subCategory || subCategory.parentId !== data.categoryId) {
+      return reply.status(400).send({
+        success: false,
+        error: {
+          code: "INVALID_SUBCATEGORY",
+          message:
+            "La subcategoría no existe o no pertenece a la categoría seleccionada",
+        },
+      });
+    }
+  }
+
+  // Verificar SKU único
   const existingSku = await prisma.inventoryItem.findUnique({
     where: { sku: data.sku },
   });
@@ -121,13 +184,51 @@ export async function createInventoryItemHandler(
     });
   }
 
+  // Crear el item
   const item = await prisma.inventoryItem.create({
     data: {
-      ...data,
+      name: data.name,
+      sku: data.sku.toUpperCase(),
+      barcode: data.barcode,
+      description: data.description,
+      categoryId: data.categoryId,
+      subCategoryId: data.subCategoryId,
+      type: data.type,
+      unit: data.unit,
+      unitEquivalence: data.unitEquivalence,
+      minStock: data.minStock ?? 0,
+      maxStock: data.maxStock,
+      purchasePrice: data.purchasePrice,
+      salePrice: data.salePrice,
+      requiresTracking: data.requiresTracking ?? false,
+      trackingType: data.trackingType,
+      hasExpiration: data.hasExpiration ?? false,
+      defaultShelfLife: data.defaultShelfLife,
+      serialPattern: data.serialPattern,
       currentStock: 0,
       createdBy: request.user?.id,
     },
-    include: { category: true },
+    include: { category: true, subCategory: true },
+  });
+
+  // Registrar en audit log
+  await prisma.auditLog.create({
+    data: {
+      userId: request.user?.id,
+      action: "ITEM_CREATED",
+      entity: "InventoryItem",
+      entityId: item.id,
+      changes: {
+        name: item.name,
+        sku: item.sku,
+        categoryId: item.categoryId,
+        subCategoryId: item.subCategoryId,
+        requiresTracking: item.requiresTracking,
+        trackingType: item.trackingType,
+      },
+      ip: request.ip,
+      userAgent: request.headers["user-agent"],
+    },
   });
 
   return reply.status(201).send({ success: true, data: item });
@@ -688,6 +789,104 @@ export async function getInventoryStatsHandler(
   return reply.send({
     success: true,
     data: { totalItems, lowStock, outOfStock, totalWarehouses },
+  });
+}
+
+export async function getWarehouseStatsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const allItems = await prisma.inventoryItem.findMany({
+    where: { isActive: true },
+    select: {
+      id: true,
+      currentStock: true,
+      minStock: true,
+      name: true,
+      sku: true,
+    },
+  });
+
+  const totalItems = allItems.length;
+  const outOfStock = allItems.filter((i) => i.currentStock === 0).length;
+  const lowStock = allItems.filter(
+    (i) => i.currentStock > 0 && i.currentStock <= i.minStock,
+  ).length;
+  const inStock = totalItems - outOfStock;
+
+  const itemsWithLocation = await prisma.itemLocationStock.findMany({
+    select: { itemId: true },
+  });
+  const itemsIdWithLoc = new Set(itemsWithLocation.map((i) => i.itemId));
+  const itemsWithoutLocation = allItems.filter(
+    (i) => !itemsIdWithLoc.has(i.id),
+  ).length;
+
+  const locations = await prisma.warehouseLocation.findMany({
+    where: { isActive: true },
+    include: {
+      aisles: {
+        where: { isActive: true },
+        include: { racks: { where: { isActive: true } } },
+      },
+    },
+  });
+  const totalLocations = locations.length;
+  const totalAisles = locations.reduce(
+    (acc, l) => acc + (l.aisles?.length || 0),
+    0,
+  );
+  const totalRacks = locations.reduce(
+    (acc, l) =>
+      acc + l.aisles?.reduce((a, r) => a + (r.racks?.length || 0), 0) || 0,
+    0,
+  );
+
+  const stocksByLocation = await prisma.itemLocationStock.findMany({
+    include: {
+      container: {
+        include: {
+          row: {
+            include: {
+              rack: { include: { aisle: { include: { location: true } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const locationStockMap: Record<string, number> = {};
+  stocksByLocation.forEach((s) => {
+    if (s.container) {
+      const locCode = s.container.row.rack.aisle.location.code;
+      locationStockMap[locCode] = (locationStockMap[locCode] || 0) + s.quantity;
+    }
+  });
+
+  const lowStockItems = allItems
+    .filter((i) => i.currentStock > 0 && i.currentStock <= i.minStock)
+    .slice(0, 10)
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      sku: i.sku,
+      stock: i.currentStock,
+      minStock: i.minStock,
+    }));
+
+  return reply.send({
+    success: true,
+    data: {
+      totalItems,
+      outOfStock,
+      lowStock,
+      inStock,
+      itemsWithoutLocation,
+      locationsStats: { totalLocations, totalAisles, totalRacks },
+      locationStockMap,
+      lowStockItems,
+    },
   });
 }
 
@@ -2245,4 +2444,143 @@ export async function getAllLocationsHandler(
   });
 
   return reply.send({ success: true, data: locations });
+}
+
+// Asignación múltiple de ubicación
+export async function batchAssignLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const data = request.body as {
+    itemIds: string[];
+    aisleId?: string;
+    rackId?: string;
+    rowId?: string;
+    containerId?: string;
+    quantity?: number;
+    isPrimary?: boolean;
+  };
+
+  if (!data.itemIds || data.itemIds.length === 0) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "INVALID", message: "Debe especificar al menos un item" },
+    });
+  }
+
+  if (!data.aisleId && !data.rackId && !data.rowId && !data.containerId) {
+    return reply.status(400).send({
+      success: false,
+      error: {
+        code: "INVALID",
+        message: "Debe especificar al menos una ubicación",
+      },
+    });
+  }
+
+  const results = await Promise.all(
+    data.itemIds.map(async (itemId) => {
+      try {
+        const item = await prisma.inventoryItem.findUnique({
+          where: { id: itemId },
+        });
+        if (!item) {
+          return { itemId, success: false, error: "Item no encontrado" };
+        }
+
+        await prisma.itemLocationStock.create({
+          data: {
+            itemId,
+            aisleId: data.aisleId,
+            rackId: data.rackId,
+            rowId: data.rowId,
+            containerId: data.containerId,
+            quantity: data.quantity ?? item.currentStock,
+            isPrimary: data.isPrimary ?? false,
+          },
+        });
+
+        return { itemId, success: true };
+      } catch (e: any) {
+        return { itemId, success: false, error: e.message };
+      }
+    }),
+  );
+
+  const successful = results.filter((r) => r.success).length;
+  const failed = results.filter((r) => !r.success).length;
+
+  return reply.send({
+    success: true,
+    data: {
+      total: results.length,
+      successful,
+      failed,
+      results,
+    },
+  });
+}
+
+// Items sin ubicación asignada
+export async function getItemsWithoutLocationHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const query = request.query as {
+    page?: number;
+    limit?: number;
+    search?: string;
+    type?: string;
+  };
+
+  const { page = 1, limit = 20, search, type } = query;
+
+  const itemsWithLocation = await prisma.itemLocationStock.findMany({
+    select: { itemId: true },
+    where: {
+      OR: [
+        { locationId: { not: null } },
+        { aisleId: { not: null } },
+        { rackId: { not: null } },
+        { rowId: { not: null } },
+        { containerId: { not: null } },
+      ],
+    },
+  });
+
+  const itemIdsWithLocation = new Set(itemsWithLocation.map((i) => i.itemId));
+
+  const where: Record<string, unknown> = {
+    isActive: true,
+    id: { notIn: Array.from(itemIdsWithLocation) },
+  };
+
+  if (search) {
+    where.OR = [
+      { name: { contains: search, mode: "insensitive" } },
+      { sku: { contains: search, mode: "insensitive" } },
+      { barcode: { contains: search, mode: "insensitive" } },
+    ];
+  }
+
+  if (type) where.type = type;
+
+  const [total, items] = await Promise.all([
+    prisma.inventoryItem.count({ where }),
+    prisma.inventoryItem.findMany({
+      where,
+      include: { category: true },
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  return reply.send({
+    success: true,
+    data: {
+      items,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    },
+  });
 }

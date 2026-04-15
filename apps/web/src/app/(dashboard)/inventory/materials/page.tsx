@@ -45,6 +45,12 @@ export default function MaterialsPage() {
   const canViewInventory = (user?.permissions || []).some((p: string) =>
     p.startsWith("inventory:"),
   );
+  const canCreateInventory = (user?.permissions || []).includes(
+    "inventory:create",
+  );
+  const canManageMovements = (user?.permissions || []).includes(
+    "inventory:movement",
+  );
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -110,19 +116,34 @@ export default function MaterialsPage() {
             Gestión de materiales y consumibles
           </p>
         </div>
-        {userRoleLevel <= 2 && (
+        {(canCreateInventory || canManageMovements) && (
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => router.push("/inventory/materiales/configuracion")}
-            >
-              <Icon name="settings" className="mr-2 h-4 w-4" />
-              Configuración
-            </Button>
-            <Button onClick={() => router.push("/inventory/materials/new")}>
-              <Icon name="plus" className="mr-2 h-4 w-4" />
-              Nuevo Material
-            </Button>
+            {canCreateInventory && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push("/inventory/materiales/configuracion")
+                }
+              >
+                <Icon name="settings" className="mr-2 h-4 w-4" />
+                Configuración
+              </Button>
+            )}
+            {canCreateInventory && (
+              <Button onClick={() => router.push("/inventory/materials/new")}>
+                <Icon name="plus" className="mr-2 h-4 w-4" />
+                Nuevo Material
+              </Button>
+            )}
+            {canManageMovements && (
+              <Button
+                variant="outline"
+                onClick={() => router.push("/inventory/movements")}
+              >
+                <Icon name="arrows-left-right" className="mr-2 h-4 w-4" />
+                Movimientos
+              </Button>
+            )}
           </div>
         )}
       </div>

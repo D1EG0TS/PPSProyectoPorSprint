@@ -32,6 +32,16 @@ const permissions = [
   { module: "inventory", action: "adjust", description: "Ajustar stock" },
   {
     module: "inventory",
+    action: "movement",
+    description: "Crear movimientos de inventario",
+  },
+  {
+    module: "inventory",
+    action: "report",
+    description: "Ver reportes de inventario",
+  },
+  {
+    module: "inventory",
     action: "public",
     description: "Ver catálogo público",
   },
@@ -375,30 +385,39 @@ const roles = [
       "employees:read",
       "employees:create",
       "employees:update",
+      // Inventory: Solo lectura + operaciones (NO crear/editar/eliminar productos)
       "inventory:read",
-      "inventory:create",
-      "inventory:update",
+      "inventory:movement",
       "inventory:adjust",
+      "inventory:delete",
+      "inventory:report",
       "inventory:public",
+      // Warehouse: Completo (CRUD + transferencias + asignaciones)
       "warehouse:read",
       "warehouse:create",
       "warehouse:update",
+      "warehouse:delete",
       "warehouse:transfer",
+      "warehouse:assign",
+      // Assets: Solo lectura + asignación (NO crear/editar/eliminar)
       "assets:read",
-      "assets:create",
-      "assets:update",
-      "assets:maintenance",
       "assets:assign",
+      // Fleet: Completo (CRUD + mantenimiento)
       "fleet:read",
       "fleet:create",
       "fleet:update",
+      "fleet:delete",
       "fleet:maintenance",
+      // Requests: Completo
       "requests:create",
       "requests:read",
       "requests:approve",
       "requests:reject",
+      // Reports: Ver y exportar
       "reports:view",
       "reports:export",
+      "reports:create",
+      // Settings: Solo lectura
       "settings:read",
     ],
   },

@@ -11,6 +11,7 @@ import {
   listInventoryCategoriesHandler,
   listWarehousesHandler,
   getInventoryStatsHandler,
+  getWarehouseStatsHandler,
   uploadInventoryFileHandler,
   deleteInventoryFileHandler,
   setPrimaryImageHandler,
@@ -57,6 +58,8 @@ import {
   removeItemLocationHandler,
   updateItemLocationHandler,
   getAllLocationsHandler,
+  getItemsWithoutLocationHandler,
+  batchAssignLocationHandler,
 } from "./controller";
 import { authenticateUser, requirePermission } from "../../plugins/auth";
 
@@ -66,6 +69,12 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
     "/stats",
     { preHandler: [authenticateUser, requirePermission("inventory:read")] },
     getInventoryStatsHandler,
+  );
+
+  fastify.get(
+    "/warehouse-stats",
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
+    getWarehouseStatsHandler,
   );
 
   // File Upload
@@ -185,32 +194,37 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
   // Warehouse Locations (Almacén)
   fastify.get(
     "/warehouse-locations",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     listWarehouseLocationsHandler,
   );
 
   fastify.get(
     "/warehouse-locations/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     getWarehouseLocationHandler,
   );
 
   fastify.post(
     "/warehouse-locations",
-    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:create")] },
     createWarehouseLocationHandler,
   );
 
   fastify.put(
     "/warehouse-locations/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:update")] },
     updateWarehouseLocationHandler,
   );
 
   fastify.delete(
     "/warehouse-locations/:id",
     {
-      preHandler: [authenticateUser, requirePermission("inventory:delete")],
+      preHandler: [authenticateUser, requirePermission("warehouse:delete")],
+      schema: {
+        response: {
+          200: z.any(),
+        },
+      },
     },
     deleteWarehouseLocationHandler,
   );
@@ -218,27 +232,31 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
   // Warehouse Aisles (Pasillos)
   fastify.get(
     "/warehouse-aisles",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     listWarehouseAislesHandler,
   );
 
   fastify.post(
     "/warehouse-aisles",
-    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:create")] },
     createWarehouseAisleHandler,
   );
 
   fastify.put(
     "/warehouse-aisles/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:update")] },
     updateWarehouseAisleHandler,
   );
 
   fastify.delete(
     "/warehouse-aisles/:id",
     {
-      preHandler: [authenticateUser, requirePermission("inventory:delete")],
-      schema: false,
+      preHandler: [authenticateUser, requirePermission("warehouse:delete")],
+      schema: {
+        response: {
+          200: z.any(),
+        },
+      },
     },
     deleteWarehouseAisleHandler,
   );
@@ -246,27 +264,31 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
   // Warehouse Racks
   fastify.get(
     "/warehouse-racks",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     listWarehouseRacksHandler,
   );
 
   fastify.post(
     "/warehouse-racks",
-    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:create")] },
     createWarehouseRackHandler,
   );
 
   fastify.put(
     "/warehouse-racks/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:update")] },
     updateWarehouseRackHandler,
   );
 
   fastify.delete(
     "/warehouse-racks/:id",
     {
-      preHandler: [authenticateUser, requirePermission("inventory:delete")],
-      schema: false,
+      preHandler: [authenticateUser, requirePermission("warehouse:delete")],
+      schema: {
+        response: {
+          200: z.any(),
+        },
+      },
     },
     deleteWarehouseRackHandler,
   );
@@ -274,27 +296,31 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
   // Warehouse Rows (Filas)
   fastify.get(
     "/warehouse-rows",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     listWarehouseRowsHandler,
   );
 
   fastify.post(
     "/warehouse-rows",
-    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:create")] },
     createWarehouseRowHandler,
   );
 
   fastify.put(
     "/warehouse-rows/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:update")] },
     updateWarehouseRowHandler,
   );
 
   fastify.delete(
     "/warehouse-rows/:id",
     {
-      preHandler: [authenticateUser, requirePermission("inventory:delete")],
-      schema: false,
+      preHandler: [authenticateUser, requirePermission("warehouse:delete")],
+      schema: {
+        response: {
+          200: z.any(),
+        },
+      },
     },
     deleteWarehouseRowHandler,
   );
@@ -302,33 +328,37 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
   // Warehouse Containers (Contenedores)
   fastify.get(
     "/warehouse-containers",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     listWarehouseContainersHandler,
   );
 
   fastify.get(
     "/warehouse-containers/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:read")] },
     getWarehouseContainerHandler,
   );
 
   fastify.post(
     "/warehouse-containers",
-    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:create")] },
     createWarehouseContainerHandler,
   );
 
   fastify.put(
     "/warehouse-containers/:id",
-    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:update")] },
     updateWarehouseContainerHandler,
   );
 
   fastify.delete(
     "/warehouse-containers/:id",
     {
-      preHandler: [authenticateUser, requirePermission("inventory:delete")],
-      schema: false,
+      preHandler: [authenticateUser, requirePermission("warehouse:delete")],
+      schema: {
+        response: {
+          200: z.any(),
+        },
+      },
     },
     deleteWarehouseContainerHandler,
   );
@@ -360,7 +390,7 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
 
   fastify.post(
     "/item-stocks/transfer",
-    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    { preHandler: [authenticateUser, requirePermission("warehouse:transfer")] },
     transferItemStockHandler,
   );
 
@@ -394,5 +424,17 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
     "/all-locations",
     { preHandler: [authenticateUser, requirePermission("inventory:read")] },
     getAllLocationsHandler,
+  );
+
+  fastify.get(
+    "/items/without-location",
+    { preHandler: [authenticateUser, requirePermission("warehouse:assign")] },
+    getItemsWithoutLocationHandler,
+  );
+
+  fastify.post(
+    "/items/batch-assign",
+    { preHandler: [authenticateUser, requirePermission("warehouse:assign")] },
+    batchAssignLocationHandler,
   );
 }
