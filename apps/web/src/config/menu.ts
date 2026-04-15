@@ -78,17 +78,6 @@ export const menuConfig: MenuItem[] = [
         requiredPermissions: ["inventory:read"],
       },
       {
-        id: "inventory-movements",
-        label: "Movimientos",
-        icon: "arrows-left-right",
-        route: "/inventory/movements",
-        requiredPermissions: [
-          "inventory:movement",
-          "inventory:adjust",
-          "inventory:read",
-        ],
-      },
-      {
         id: "inventory-deleted",
         label: "Eliminados",
         icon: "trash-2",
