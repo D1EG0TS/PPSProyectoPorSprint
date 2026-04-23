@@ -21,6 +21,8 @@ import { roleRoutes } from "./modules/roles/routes";
 import { permissionRoutes } from "./modules/permissions/routes";
 import { inventoryRoutes } from "./modules/inventory/routes";
 import { requestRoutes } from "./modules/requests/routes";
+import { catalogRoutes } from "./modules/catalog/routes";
+import { fleetRoutes } from "./modules/fleet/routes";
 import { authPlugin } from "./plugins/auth";
 import { registerRateLimitPlugin } from "./plugins/rate-limit";
 
@@ -42,14 +44,22 @@ export async function buildApp(): Promise<FastifyInstance> {
         return callback(null, true);
       }
 
-      const allowedOrigins = [
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3001",
-        "http://10.0.2.2:3000",
-        "http://10.0.2.2:3001",
-      ];
+      const allowedOriginsFromEnv =
+        process.env.ALLOWED_ORIGINS?.split(",")
+          .map((o) => o.trim())
+          .filter(Boolean) || [];
+
+      const allowedOrigins =
+        allowedOriginsFromEnv.length > 0
+          ? allowedOriginsFromEnv
+          : [
+              "http://localhost:3000",
+              "http://localhost:3001",
+              "http://127.0.0.1:3000",
+              "http://127.0.0.1:3001",
+              "http://10.0.2.2:3000",
+              "http://10.0.2.2:3001",
+            ];
 
       const allowedPatterns = [
         /^http:\/\/192\.168\.1\.\d{1,3}(:\d+)?$/,
@@ -121,11 +131,13 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await appWithProvider.register(healthRoutes, { prefix: "/health" });
   await appWithProvider.register(authRoutes, { prefix: "/auth" });
+  await appWithProvider.register(catalogRoutes, { prefix: "/catalog" });
   await appWithProvider.register(userRoutes, { prefix: "/users" });
   await appWithProvider.register(auditRoutes, { prefix: "/audit" });
   await appWithProvider.register(roleRoutes, { prefix: "/roles" });
   await appWithProvider.register(permissionRoutes, { prefix: "/permissions" });
   await appWithProvider.register(inventoryRoutes, { prefix: "/inventory" });
+  await appWithProvider.register(fleetRoutes, { prefix: "/fleet" });
   await appWithProvider.register(requestRoutes, { prefix: "/requests" });
 
   appWithProvider.setErrorHandler((error: FastifyError, request, reply) => {

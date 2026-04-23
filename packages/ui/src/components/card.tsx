@@ -8,8 +8,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-xl border border-gray-200 bg-white shadow-sm",
-      "dark:border-gray-700 dark:bg-gray-800",
+      "rounded-lg border border-border/60 bg-card/70 text-card-foreground shadow-mac backdrop-blur supports-[backdrop-filter]:bg-card/60",
       className,
     )}
     {...props}
@@ -36,8 +35,7 @@ const CardTitle = React.forwardRef<
   <h3
     ref={ref}
     className={cn(
-      "text-xl font-semibold leading-none tracking-tight text-gray-900",
-      "dark:text-gray-100",
+      "text-xl font-semibold leading-none tracking-tight",
       className,
     )}
     {...props}
@@ -51,7 +49,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-gray-500 dark:text-gray-400", className)}
+    className={cn("text-sm text-muted-foreground", className)}
     {...props}
   />
 ));

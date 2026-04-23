@@ -6,8 +6,8 @@ export async function listInventoryItemsHandler(
   reply: FastifyReply,
 ) {
   const query = request.query as {
-    page?: number;
-    limit?: number;
+    page?: number | string;
+    limit?: number | string;
     search?: string;
     type?: string;
     categoryId?: string;
@@ -25,6 +25,9 @@ export async function listInventoryItemsHandler(
     lowStock,
   } = query;
 
+  const pageNumber = Math.max(1, Number(page) || 1);
+  const limitNumber = Math.min(100, Math.max(1, Number(limit) || 20));
+
   const where: Record<string, unknown> = { isActive: true };
 
   if (search) {
@@ -37,7 +40,6 @@ export async function listInventoryItemsHandler(
 
   if (type) where.type = type;
   if (categoryId) where.categoryId = categoryId;
-  if (categoryId) where.categoryId = categoryId;
 
   const [total, items] = await Promise.all([
     prisma.inventoryItem.count({ where }),
@@ -46,8 +48,8 @@ export async function listInventoryItemsHandler(
       include: {
         category: true,
       },
-      skip: (page - 1) * limit,
-      take: limit,
+      skip: (pageNumber - 1) * limitNumber,
+      take: limitNumber,
       orderBy: { name: "asc" },
     }),
   ]);
@@ -56,7 +58,12 @@ export async function listInventoryItemsHandler(
     success: true,
     data: {
       items,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      pagination: {
+        page: pageNumber,
+        limit: limitNumber,
+        total,
+        totalPages: Math.ceil(total / limitNumber),
+      },
     },
   });
 }

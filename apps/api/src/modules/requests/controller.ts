@@ -215,7 +215,7 @@ export async function createRequestHandler(
         success: false,
         error: {
           message: "Datos inválidos",
-          details: error.errors,
+          details: error.issues,
         },
       });
     }

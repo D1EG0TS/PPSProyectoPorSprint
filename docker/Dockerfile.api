@@ -1,4 +1,4 @@
-FROM node:24-alpine
+FROM node:24-bookworm-slim
 
 WORKDIR /app
 
@@ -16,9 +16,17 @@ RUN pnpm install --frozen-lockfile
 # Copy source code
 COPY . .
 
+# Uploads directory (mounted as volume in production)
+RUN mkdir -p /app/uploads
+
 # Generate Prisma client
 RUN cd apps/api && pnpm exec prisma generate
 
+# Build API for production
+RUN pnpm --filter @exproof/api build
+
 EXPOSE 3001
 
-CMD ["pnpm", "--filter", "@exproof/api", "dev"]
+ENV NODE_ENV=production
+
+CMD ["node", "apps/api/dist/index.js"]

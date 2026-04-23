@@ -77,6 +77,37 @@ export async function inventoryRoutes(fastify: FastifyInstance) {
     getWarehouseStatsHandler,
   );
 
+  // Items (CRUD)
+  fastify.get(
+    "/items",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    listInventoryItemsHandler,
+  );
+
+  fastify.get(
+    "/items/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:read")] },
+    getInventoryItemHandler,
+  );
+
+  fastify.post(
+    "/items",
+    { preHandler: [authenticateUser, requirePermission("inventory:create")] },
+    createInventoryItemHandler,
+  );
+
+  fastify.put(
+    "/items/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:update")] },
+    updateInventoryItemHandler,
+  );
+
+  fastify.delete(
+    "/items/:id",
+    { preHandler: [authenticateUser, requirePermission("inventory:delete")] },
+    deleteInventoryItemHandler,
+  );
+
   // File Upload
   fastify.post(
     "/items/:id/upload",

@@ -8,9 +8,7 @@ services:
     environment:
       POSTGRES_DB: exproof_db
       POSTGRES_USER: exproof_admin
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-exproof_dev_password}
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -26,8 +24,6 @@ services:
     container_name: exproof_redis
     restart: unless-stopped
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -40,17 +36,19 @@ services:
     container_name: exproof_api
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://exproof_admin:${DB_PASSWORD:-exproof_dev_password}@postgres:5432/exproof_db
+      DATABASE_URL: postgresql://exproof_admin:${DB_PASSWORD}@postgres:5432/exproof_db
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-lPCPUsMS3cpBpoaTO3qkKNRjR/bUUbP8ej0bIhpPBYwGjIcOIalP1/tjgLxPEGGErig+QXvPInF/PQOfcEtC3w==}
-      NODE_ENV: development
+      JWT_SECRET: ${JWT_SECRET}
+      COOKIE_SECRET: ${COOKIE_SECRET}
+      NODE_ENV: production
       API_PORT: 3001
-      ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:3002"
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
-      EMAIL_FROM: ${EMAIL_FROM:-ExProof <noreply@exprooftecmx.com>}
-      APP_URL: ${APP_URL:-http://localhost:3000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      EMAIL_FROM: ${EMAIL_FROM}
+      APP_URL: ${APP_URL}
+      API_URL: ${API_URL}
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,9 +57,24 @@ services:
     networks:
       - exproof_network
     volumes:
-      - ./apps/api:/app/apps/api
-      - ./packages:/app/packages
-    command: pnpm --filter @exproof/api dev
+      - api_uploads:/app/uploads
+    command: sh -c "pnpm --filter @exproof/api prisma migrate deploy && node apps/api/dist/index.js"
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    container_name: exproof_web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:3001
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    networks:
+      - exproof_network
 
 networks:
   exproof_network:
@@ -70,3 +83,4 @@ networks:
 volumes:
   postgres_data:
   redis_data:
+  api_uploads:

@@ -47,6 +47,7 @@ export async function authenticateUser(
     "/auth/password-reset/confirm",
     "/auth/email/verify",
     "/auth/email/resend",
+    "/catalog",
     "/docs",
   ];
 

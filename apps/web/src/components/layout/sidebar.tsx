@@ -76,13 +76,12 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          "fixed left-0 top-0 z-50 h-screen bg-white border-r border-gray-200 transition-all duration-300 ease-in-out flex flex-col",
-          "dark:bg-gray-900 dark:border-gray-700",
+          "fixed left-0 top-0 z-50 h-screen border-r border-border bg-background/70 shadow-mac backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all duration-300 ease-in-out flex flex-col",
           sidebarCollapsed ? "w-[70px]" : "w-[280px]",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
-        <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between h-16 px-4 border-b border-border">
           {sidebarCollapsed ? (
             <span className="text-xl font-bold text-primary mx-auto">E</span>
           ) : (
@@ -90,7 +89,7 @@ export function Sidebar() {
           )}
           <button
             onClick={() => setSidebarOpen(false)}
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden"
+            className="p-2 rounded-lg hover:bg-accent/70 lg:hidden"
             aria-label="Cerrar menú"
           >
             <Icon name="x" size={20} />
@@ -104,12 +103,12 @@ export function Sidebar() {
               className={cn("mb-4", sectionIndex > 0 && "mt-6")}
             >
               {!sidebarCollapsed && (
-                <h3 className="px-3 mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <h3 className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   {section.title}
                 </h3>
               )}
               {sidebarCollapsed && sectionIndex > 0 && (
-                <div className="mx-3 mb-2 border-t border-gray-200 dark:border-gray-700" />
+                <div className="mx-3 mb-2 border-t border-border" />
               )}
               <ul className="space-y-1">
                 {section.items.map((item) => (
@@ -125,9 +124,9 @@ export function Sidebar() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-gray-200 dark:border-gray-700">
+        <div className="p-4 border-t border-border">
           {!sidebarCollapsed && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+            <p className="text-xs text-muted-foreground text-center">
               ExProof v1.0.0
             </p>
           )}
@@ -174,10 +173,10 @@ function SidebarItem({
           onClick={() => setExpanded(!expanded)}
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-200",
-            "hover:bg-gray-100 dark:hover:bg-gray-800",
+            "hover:bg-accent/70",
             (isActive || isParentActive) &&
               "bg-primary/10 text-primary dark:bg-primary/20",
-            !isActive && !isParentActive && "text-gray-700 dark:text-gray-300",
+            !isActive && !isParentActive && "text-foreground/80",
           )}
           style={{ paddingLeft: `${12 + level * 16}px` }}
           aria-expanded={expanded}
@@ -201,15 +200,15 @@ function SidebarItem({
             </>
           )}
           {collapsed && (
-            <div className="absolute left-full top-0 ml-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-2 min-w-[180px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 hidden lg:block">
-              <div className="px-3 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">
+            <div className="absolute left-full top-0 ml-2 rounded-lg border border-border bg-popover/80 shadow-mac backdrop-blur supports-[backdrop-filter]:bg-popover/70 py-2 min-w-[180px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 hidden lg:block">
+              <div className="px-3 py-1 text-xs font-semibold text-muted-foreground uppercase">
                 {item.label}
               </div>
               {item.children?.map((child) => (
                 <Link
                   key={child.id}
                   href={child.route || "#"}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-accent/70"
                 >
                   <Icon name={child.icon as IconName} size={16} />
                   {child.label}
@@ -249,9 +248,9 @@ function SidebarItem({
         }}
         className={cn(
           "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-200",
-          "hover:bg-gray-100 dark:hover:bg-gray-800",
+          "hover:bg-accent/70",
           isActive && "bg-primary/10 text-primary dark:bg-primary/20",
-          !isActive && "text-gray-700 dark:text-gray-300",
+          !isActive && "text-foreground/80",
         )}
         style={{ paddingLeft: `${12 + level * 16}px` }}
         aria-current={isActive ? "page" : undefined}

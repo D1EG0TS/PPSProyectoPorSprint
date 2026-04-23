@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { useAuthStore } from '@/stores/auth.store';
+import { usersApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function ProfilePage() {
-  const { user } = useAuthStore();
+  const { user, accessToken } = useAuthStore();
   const [formData, setFormData] = useState({
     firstName: user?.firstName || '',
     lastName: user?.lastName || '',
@@ -23,20 +24,13 @@ export default function ProfilePage() {
     setMessage(null);
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/${user?.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
-        },
-        body: JSON.stringify(formData),
-      });
-
-      if (response.ok) {
-        setMessage({ type: 'success', text: 'Perfil actualizado correctamente' });
-      } else {
-        setMessage({ type: 'error', text: 'Error al actualizar el perfil' });
+      if (!accessToken || !user?.id) {
+        setMessage({ type: 'error', text: 'Sesión no válida' });
+        return;
       }
+
+      await usersApi.update(user.id, formData, accessToken);
+      setMessage({ type: 'success', text: 'Perfil actualizado correctamente' });
     } catch {
       setMessage({ type: 'error', text: 'Error de conexión' });
     } finally {

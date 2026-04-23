@@ -5,21 +5,21 @@ import { Loader2 } from "lucide-react";
 import { cn } from "../utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:translate-y-px",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-white shadow-sm hover:bg-primary-dark focus-visible:ring-primary",
+          "bg-primary text-primary-foreground shadow-mac-button hover:bg-primary/90 active:bg-primary/85",
         secondary:
-          "bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-gray-700 focus-visible:ring-gray-500",
+          "bg-secondary text-secondary-foreground shadow-mac-button hover:bg-secondary/70 active:bg-secondary/60",
         outline:
-          "border-2 border-gray-200 bg-transparent hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/50",
-        ghost: "hover:bg-gray-100 dark:hover:bg-gray-800",
+          "border border-border/70 bg-background/60 shadow-mac-button backdrop-blur hover:bg-accent/70 hover:text-accent-foreground",
+        ghost: "hover:bg-accent/70 hover:text-accent-foreground",
         destructive:
-          "bg-error text-white shadow-sm hover:bg-red-600 focus-visible:ring-error",
+          "bg-destructive text-destructive-foreground shadow-mac-button hover:bg-destructive/90 active:bg-destructive/85",
         success:
-          "bg-success text-white shadow-sm hover:bg-emerald-600 focus-visible:ring-success",
+          "bg-emerald-600 text-white shadow-mac-button hover:bg-emerald-600/90 active:bg-emerald-600/85",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

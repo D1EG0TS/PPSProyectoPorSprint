@@ -411,3 +411,64 @@ export const inventoryApi = {
     return api.post("/inventory/items/batch-assign", data, token);
   },
 };
+
+export const fleetApi = {
+  listVehicles: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/fleet/vehicles${query}`, token);
+  },
+  getVehicle: (id: string, token: string) => api.get(`/fleet/vehicles/${id}`, token),
+  createVehicle: (data: unknown, token: string) => api.post("/fleet/vehicles", data, token),
+  updateVehicle: (id: string, data: unknown, token: string) =>
+    api.put(`/fleet/vehicles/${id}`, data, token),
+  deleteVehicle: (id: string, token: string) => api.delete(`/fleet/vehicles/${id}`, token),
+  listAssignments: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/fleet/assignments${query}`, token);
+  },
+  assignVehicle: (vehicleId: string, data: unknown, token: string) =>
+    api.post(`/fleet/vehicles/${vehicleId}/assign`, data, token),
+  unassignVehicle: (vehicleId: string, token: string) =>
+    api.post(`/fleet/vehicles/${vehicleId}/unassign`, {}, token),
+  listMaintenances: (params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/fleet/maintenance${query}`, token);
+  },
+  addMaintenance: (vehicleId: string, data: unknown, token: string) =>
+    api.post(`/fleet/vehicles/${vehicleId}/maintenance`, data, token),
+  listInsurances: (vehicleId: string, params?: Record<string, string>, token?: string) => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return api.get(`/fleet/vehicles/${vehicleId}/insurances${query}`, token);
+  },
+  createInsurance: (vehicleId: string, data: unknown, token: string) =>
+    api.post(`/fleet/vehicles/${vehicleId}/insurances`, data, token),
+  updateInsurance: (vehicleId: string, policyId: string, data: unknown, token: string) =>
+    api.put(`/fleet/vehicles/${vehicleId}/insurances/${policyId}`, data, token),
+  deleteInsurance: (vehicleId: string, policyId: string, token: string) =>
+    api.delete(`/fleet/vehicles/${vehicleId}/insurances/${policyId}`, token),
+  uploadInsuranceFile: async (
+    vehicleId: string,
+    policyId: string,
+    file: File,
+    token: string,
+  ) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(
+      `${API_URL}/fleet/vehicles/${vehicleId}/insurances/${policyId}/upload`,
+      {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error?.message || "Request failed");
+    }
+    return data;
+  },
+};

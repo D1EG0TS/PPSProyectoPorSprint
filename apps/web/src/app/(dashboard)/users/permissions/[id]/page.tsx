@@ -314,8 +314,8 @@ export default function UserPermissionsPage() {
         <CardHeader>
           <CardTitle>Permisos por Módulo</CardTitle>
           <CardDescription>
-            Los permisos marcados como "Heredado" vienen del rol. Los permisos
-            personalizados complementan los del rol.
+            Los permisos marcados como &quot;Heredado&quot; vienen del rol. Los
+            permisos personalizados complementan los del rol.
           </CardDescription>
         </CardHeader>
         <CardContent>

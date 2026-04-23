@@ -1,0 +1,23 @@
+FROM node:24-bookworm-slim
+
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/*/package.json packages/
+COPY apps/*/package.json apps/
+
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+
+ENV NEXT_TELEMETRY_DISABLED=1
+
+RUN pnpm --filter @exproof/web build
+
+EXPOSE 3000
+
+ENV NODE_ENV=production
+
+CMD ["pnpm", "--filter", "@exproof/web", "start"]

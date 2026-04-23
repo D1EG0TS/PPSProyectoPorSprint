@@ -21,14 +21,11 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <input
           type={type}
           className={cn(
-            "flex h-11 w-full rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm transition-all duration-200",
-            "placeholder:text-gray-400",
-            "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20",
+            "flex h-11 w-full rounded-lg border border-border/70 bg-background/60 px-4 py-2 text-sm shadow-mac-inset backdrop-blur transition-all duration-200",
+            "placeholder:text-muted-foreground",
+            "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background",
             "disabled:cursor-not-allowed disabled:opacity-50",
-            "dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100",
-            "dark:placeholder:text-gray-500",
-            "dark:focus:border-primary dark:focus:ring-primary/20",
-            error && "border-error focus:border-error focus:ring-error/20",
+            error && "border-destructive focus:ring-destructive/25",
             hasIcon && iconPosition === "left" && "pl-10",
             hasIcon && iconPosition === "right" && "pr-10",
             className,

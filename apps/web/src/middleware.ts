@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const API_URL = "http://localhost:3001";
+const API_URL =
+  process.env.API_URL || process.env.EXPROOF_API_URL || "http://localhost:3001";
 
 function extractToken(request: NextRequest): string {
   const authHeader = request.headers.get("Authorization");
@@ -35,32 +36,69 @@ function extractToken(request: NextRequest): string {
 
 export async function middleware(request: NextRequest) {
   const url = new URL(request.url);
-  const apiPath = url.pathname.replace(/^\/api/, "") || "/";
-  const apiUrl = `${API_URL}${apiPath}${url.search}`;
+  const isApiProxy = url.pathname.startsWith("/api");
+  const targetPath = isApiProxy
+    ? url.pathname.replace(/^\/api/, "") || "/"
+    : url.pathname;
+  const apiUrl = `${API_URL}${targetPath}${url.search}`;
 
   const token = extractToken(request);
   const cookieHeader = request.headers.get("Cookie") || "";
 
-  let body: string | undefined;
-  if (request.method === "POST" || request.method === "PUT") {
-    body = await request.text();
+  const methodAllowsBody = !["GET", "HEAD"].includes(request.method);
+  const originalContentType = request.headers.get("content-type") || undefined;
+  let body: string | ArrayBuffer | undefined;
+  let requestContentType: string | undefined;
+
+  if (methodAllowsBody) {
+    const shouldTreatAsJson =
+      !!originalContentType &&
+      originalContentType.toLowerCase().includes("application/json");
+
+    if (shouldTreatAsJson) {
+      const textBody = await request.text();
+      body = textBody || undefined;
+      requestContentType = body ? "application/json" : undefined;
+    } else {
+      const binaryBody = await request.arrayBuffer();
+      body = binaryBody.byteLength > 0 ? binaryBody : undefined;
+      requestContentType = body ? originalContentType : undefined;
+    }
   }
 
-  const contentType = body ? "application/json" : undefined;
-  const requestContentType =
-    request.method === "DELETE" && !body ? undefined : contentType;
-
   try {
+    const forwardedProto = request.headers.get("x-forwarded-proto");
+    const isSecureRequest =
+      forwardedProto?.toLowerCase() === "https" || url.protocol === "https:";
+
     const apiResponse = await fetch(apiUrl, {
       method: request.method,
       headers: {
         ...(requestContentType ? { "Content-Type": requestContentType } : {}),
-        Accept: "application/json",
+        Accept: isApiProxy ? "application/json" : "*/*",
         Authorization: token ? `Bearer ${token}` : "",
         Cookie: cookieHeader,
       },
       body,
     });
+
+    if (!isApiProxy) {
+      const passthrough = new NextResponse(apiResponse.body, {
+        status: apiResponse.status,
+      });
+
+      apiResponse.headers.forEach((value, key) => {
+        if (key.toLowerCase() === "set-cookie") return;
+        passthrough.headers.set(key, value);
+      });
+
+      const setCookieHeaders = apiResponse.headers.getSetCookie();
+      setCookieHeaders.forEach((cookie) => {
+        passthrough.headers.append("Set-Cookie", cookie);
+      });
+
+      return passthrough;
+    }
 
     const responseText = await apiResponse.text();
 
@@ -78,9 +116,11 @@ export async function middleware(request: NextRequest) {
     const setCookieHeaders = apiResponse.headers.getSetCookie();
 
     setCookieHeaders.forEach((cookie) => {
-      let fixedCookie = cookie
-        .replace(/Domain=[^;]+;?/gi, "")
-        .replace(/;?\s*Secure/gi, "");
+      let fixedCookie = cookie.replace(/Domain=[^;]+;?/gi, "");
+
+      if (!isSecureRequest) {
+        fixedCookie = fixedCookie.replace(/;?\s*Secure/gi, "");
+      }
 
       if (!fixedCookie.toLowerCase().includes("samesite=")) {
         fixedCookie = fixedCookie.replace(/(.*;)/, "$1 SameSite=Lax;");
@@ -102,5 +142,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*"],
+  matcher: ["/api/:path*", "/uploads/:path*"],
 };

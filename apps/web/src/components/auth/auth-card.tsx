@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@exproof/ui";
 import { ReactNode } from "react";
+import Image from "next/image";
 
 interface AuthCardProps {
   title: string;
@@ -27,17 +28,14 @@ export function AuthCard({
     <Card className="w-full max-w-md border-gray-200 dark:border-gray-700 shadow-lg">
       <CardHeader className="text-center pb-2">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10">
-          <svg
-            className="h-8 w-8 text-primary"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </svg>
+          <Image
+            src="/brand/isologo_desarrollado.webp"
+            alt="ExProof"
+            width={56}
+            height={56}
+            priority
+            className="h-14 w-14 object-contain"
+          />
         </div>
         <CardTitle className="text-2xl font-bold">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

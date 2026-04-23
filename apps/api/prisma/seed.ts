@@ -75,6 +75,11 @@ const permissions = [
     action: "maintenance",
     description: "Mantenimiento vehicular",
   },
+  {
+    module: "fleet",
+    action: "insurance",
+    description: "Gestionar seguros vehiculares",
+  },
 
   // Requests
   { module: "requests", action: "create", description: "Crear solicitudes" },
@@ -408,6 +413,7 @@ const roles = [
       "fleet:update",
       "fleet:delete",
       "fleet:maintenance",
+      "fleet:insurance",
       // Requests: Completo
       "requests:create",
       "requests:read",
@@ -504,7 +510,17 @@ async function main() {
 
     await prisma.role.upsert({
       where: { slug: role.slug },
-      update: {},
+      update: {
+        name: roleData.name,
+        level: roleData.level,
+        description: roleData.description,
+        hasAccount: roleData.hasAccount,
+        isActive: true,
+        permissions: {
+          deleteMany: {},
+          create: permissionRecords.map((p) => ({ permissionId: p.id })),
+        },
+      },
       create: {
         ...roleData,
         permissions: {
@@ -609,6 +625,224 @@ async function main() {
           data: { parentId },
         });
       }
+    }
+  }
+
+  console.log("Creating sample inventory items...");
+  const materialCategories = await prisma.inventoryCategory.findMany({
+    where: { type: "material", isActive: true },
+    select: { id: true },
+  });
+
+  if (materialCategories.length === 0) {
+    console.log("⚠️ No material categories found; skipping sample items");
+  } else {
+    const existingMaterialItems = await prisma.inventoryItem.count({
+      where: { isActive: true, type: "material" },
+    });
+
+    const toCreate = Math.max(0, 20 - existingMaterialItems);
+
+    const sampleItems = [
+      { name: "Cable THHN 12 AWG (100m)", unit: "m", minStock: 20, price: "18.50" },
+      { name: "Cable THHN 10 AWG (100m)", unit: "m", minStock: 15, price: "27.90" },
+      { name: "Tubo Conduit EMT 1/2\"", unit: "pza", minStock: 30, price: "39.00" },
+      { name: "Tubo Conduit EMT 3/4\"", unit: "pza", minStock: 20, price: "52.00" },
+      { name: "Interruptor Termomagnético 1P 20A", unit: "pza", minStock: 10, price: "145.00" },
+      { name: "Interruptor Termomagnético 2P 30A", unit: "pza", minStock: 8, price: "285.00" },
+      { name: "Contactores 3P 25A", unit: "pza", minStock: 5, price: "690.00" },
+      { name: "Relevador de Control 24VDC", unit: "pza", minStock: 10, price: "95.00" },
+      { name: "Canaleta PVC 40x60 (2m)", unit: "pza", minStock: 15, price: "78.00" },
+      { name: "Cincho Nylon 200mm (Bolsa 100)", unit: "pza", minStock: 25, price: "2.20" },
+      { name: "Cinta Aislante 19mm", unit: "pza", minStock: 20, price: "24.00" },
+      { name: "Terminal Ojo 6mm", unit: "pza", minStock: 100, price: "1.80" },
+      { name: "Terminal Pala 6.3mm", unit: "pza", minStock: 100, price: "1.20" },
+      { name: "Tornillo Hexagonal 1/4\" x 1\"", unit: "pza", minStock: 200, price: "0.90" },
+      { name: "Tuerca 1/4\"", unit: "pza", minStock: 200, price: "0.35" },
+      { name: "Arandela Plana 1/4\"", unit: "pza", minStock: 300, price: "0.15" },
+      { name: "Soldadura Estaño 60/40 (200g)", unit: "pza", minStock: 8, price: "195.00" },
+      { name: "Disco de Corte 4 1/2\"", unit: "pza", minStock: 25, price: "22.50" },
+      { name: "Lubricante Multiusos (400ml)", unit: "pza", minStock: 12, price: "89.00" },
+      { name: "Limpiador de Contactos (300ml)", unit: "pza", minStock: 10, price: "110.00" },
+    ];
+
+    for (let i = 0; i < toCreate; i++) {
+      const template = sampleItems[i % sampleItems.length];
+      const sku = `MAT-${String(existingMaterialItems + i + 1).padStart(4, "0")}`;
+      const categoryId = materialCategories[i % materialCategories.length]!.id;
+      const purchasePrice = template.price;
+      const salePrice = (Number(template.price) * 1.25).toFixed(2);
+
+      await prisma.inventoryItem.upsert({
+        where: { sku },
+        update: {},
+        create: {
+          name: template.name,
+          sku,
+          categoryId,
+          type: "material",
+          unit: template.unit,
+          currentStock: Math.floor(Math.random() * 80),
+          minStock: template.minStock,
+          maxStock: template.minStock * 5,
+          purchasePrice,
+          salePrice,
+        },
+      });
+    }
+
+    console.log(`✅ Sample items ensured: +${toCreate} (material)`);
+  }
+
+  console.log("Creating sample vehicles...");
+  const sampleVehicles = [
+    { plateNumber: "EXP-1023", vin: "3N1AB7AP7KY250101", brand: "Nissan", model: "NP300", year: 2020, type: "pickup", status: "AVAILABLE", currentMileage: 84520 },
+    { plateNumber: "EXP-1147", vin: "1FTFW1E50JFC12002", brand: "Ford", model: "F-150", year: 2019, type: "pickup", status: "ASSIGNED", currentMileage: 102310 },
+    { plateNumber: "EXP-2091", vin: "2HGFC2F69KH120003", brand: "Honda", model: "Civic", year: 2018, type: "vehicle", status: "AVAILABLE", currentMileage: 119500 },
+    { plateNumber: "EXP-3305", vin: "JH4KA9650MC120004", brand: "Toyota", model: "Hiace", year: 2021, type: "van", status: "MAINTENANCE", currentMileage: 56300 },
+    { plateNumber: "EXP-4412", vin: "3VW2K7AJ5FM120005", brand: "Volkswagen", model: "Jetta", year: 2017, type: "vehicle", status: "AVAILABLE", currentMileage: 140220 },
+    { plateNumber: "EXP-5520", vin: "5TFDW5F12GX120006", brand: "Toyota", model: "Hilux", year: 2022, type: "pickup", status: "AVAILABLE", currentMileage: 38420 },
+    { plateNumber: "EXP-6633", vin: "1GCGTBEN7M1200007", brand: "Chevrolet", model: "Colorado", year: 2020, type: "pickup", status: "AVAILABLE", currentMileage: 77700 },
+    { plateNumber: "EXP-7701", vin: "9BWDE61JX24000008", brand: "Volkswagen", model: "Saveiro", year: 2023, type: "pickup", status: "AVAILABLE", currentMileage: 12500 },
+  ];
+
+  for (const v of sampleVehicles) {
+    await prisma.vehicle.upsert({
+      where: { plateNumber: v.plateNumber },
+      update: {},
+      create: {
+        plateNumber: v.plateNumber,
+        vin: v.vin,
+        brand: v.brand,
+        model: v.model,
+        year: v.year,
+        type: v.type,
+        status: v.status,
+        currentMileage: v.currentMileage,
+      },
+    });
+  }
+
+  const superAdmin = await prisma.user.findUnique({
+    where: { email: "superadmin@exprooftecmx.tech" },
+    select: { id: true },
+  });
+  const adminUser = await prisma.user.findUnique({
+    where: { email: "admin@exprooftecmx.tech" },
+    select: { id: true },
+  });
+
+  if (superAdmin && adminUser) {
+    const vehicleForAssignment = await prisma.vehicle.findUnique({
+      where: { plateNumber: "EXP-1147" },
+      select: { id: true },
+    });
+
+    if (vehicleForAssignment) {
+      const existingActive = await prisma.vehicleAssignment.findFirst({
+        where: { vehicleId: vehicleForAssignment.id, endDate: null },
+        select: { id: true },
+      });
+
+      if (!existingActive) {
+        await prisma.vehicleAssignment.create({
+          data: {
+            vehicleId: vehicleForAssignment.id,
+            assignedToId: adminUser.id,
+            assignedById: superAdmin.id,
+            notes: "Asignación inicial de demo",
+          },
+        });
+      }
+    }
+  }
+
+  const vehicleForMaintenance = await prisma.vehicle.findUnique({
+    where: { plateNumber: "EXP-3305" },
+    select: { id: true },
+  });
+  if (vehicleForMaintenance) {
+    const existingMaintenance = await prisma.vehicleMaintenance.findFirst({
+      where: { vehicleId: vehicleForMaintenance.id },
+      select: { id: true },
+    });
+    if (!existingMaintenance) {
+      await prisma.vehicleMaintenance.create({
+        data: {
+          vehicleId: vehicleForMaintenance.id,
+          type: "preventive",
+          description: "Servicio preventivo: cambio de aceite y revisión general",
+          performedById: superAdmin?.id,
+          mileageAtService: 56000,
+          cost: 1850,
+          nextDueDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 90),
+          notes: "Vehículo listo para operación",
+        },
+      });
+    }
+  }
+
+  console.log("Creating sample vehicle insurance policies...");
+  const insuranceVehicles = await prisma.vehicle.findMany({
+    where: { plateNumber: { in: ["EXP-1023", "EXP-1147", "EXP-3305"] } },
+    select: { id: true, plateNumber: true },
+  });
+
+  const now = new Date();
+  const daysFromNow = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+  const insuranceTemplates = [
+    {
+      insurer: "GNP Seguros",
+      policyNumber: "GNP-EXP-2026-001",
+      insuranceType: "Cobertura amplia",
+      startDate: daysFromNow(-30),
+      endDate: daysFromNow(335),
+      cost: 12500,
+      notes: "Póliza anual - demo",
+    },
+    {
+      insurer: "AXA",
+      policyNumber: "AXA-EXP-2025-014",
+      insuranceType: "Limitada",
+      startDate: daysFromNow(-420),
+      endDate: daysFromNow(-55),
+      cost: 9800,
+      notes: "Póliza vencida - demo",
+    },
+    {
+      insurer: "Qualitas",
+      policyNumber: "Q-EXP-2026-030",
+      insuranceType: "Cobertura amplia",
+      startDate: daysFromNow(-300),
+      endDate: daysFromNow(25),
+      cost: 13950,
+      notes: "Próxima a vencer - demo",
+    },
+  ];
+
+  for (let i = 0; i < insuranceVehicles.length; i++) {
+    const v = insuranceVehicles[i]!;
+    const tpl = insuranceTemplates[i % insuranceTemplates.length]!;
+
+    const existing = await prisma.vehicleInsurancePolicy.findFirst({
+      where: { vehicleId: v.id, policyNumber: tpl.policyNumber },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      await prisma.vehicleInsurancePolicy.create({
+        data: {
+          vehicleId: v.id,
+          insurer: tpl.insurer,
+          policyNumber: tpl.policyNumber,
+          insuranceType: tpl.insuranceType,
+          startDate: tpl.startDate,
+          endDate: tpl.endDate,
+          cost: tpl.cost,
+          notes: tpl.notes,
+        },
+      });
     }
   }
 

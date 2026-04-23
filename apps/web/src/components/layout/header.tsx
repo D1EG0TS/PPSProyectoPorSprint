@@ -47,12 +47,12 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white border-b border-gray-200 dark:bg-gray-900 dark:border-gray-700 shadow-sm">
+    <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/70 shadow-mac backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="flex items-center justify-between h-full px-4">
         <div className="flex items-center gap-4">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden"
+            className="p-2 rounded-lg hover:bg-accent/70 lg:hidden"
             aria-label="Abrir menú"
           >
             <Icon name="menu" size={24} />
@@ -60,7 +60,7 @@ export function Header() {
 
           <button
             onClick={toggleSidebar}
-            className="hidden lg:flex p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="hidden lg:flex p-2 rounded-lg hover:bg-accent/70"
             aria-label={sidebarOpen ? 'Colapsar sidebar' : 'Expandir sidebar'}
           >
             <Icon name="menu" size={20} />
@@ -69,7 +69,7 @@ export function Header() {
 
         <div className="flex items-center gap-1 md:gap-2">
           <button
-            className="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="relative p-2 rounded-lg hover:bg-accent/70"
             aria-label="Notificaciones"
           >
             <Icon name="bell" size={20} />
@@ -79,21 +79,21 @@ export function Header() {
           <div className="relative" ref={themeMenuRef}>
             <button
               onClick={() => setThemeMenuOpen(!themeMenuOpen)}
-              className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="p-2 rounded-lg hover:bg-accent/70"
               aria-label="Cambiar tema"
             >
               <Icon name={getThemeIcon()} size={20} />
             </button>
 
             {themeMenuOpen && (
-              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 z-50">
+              <div className="absolute right-0 mt-2 w-48 rounded-lg border border-border bg-popover/80 shadow-mac backdrop-blur supports-[backdrop-filter]:bg-popover/70 py-1 z-50">
                 <button
                   onClick={() => {
                     setTheme('light');
                     setThemeMenuOpen(false);
                   }}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700',
+                    'w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent/70',
                     theme === 'light' && 'text-primary font-medium'
                   )}
                 >
@@ -106,7 +106,7 @@ export function Header() {
                     setThemeMenuOpen(false);
                   }}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700',
+                    'w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent/70',
                     theme === 'dark' && 'text-primary font-medium'
                   )}
                 >
@@ -119,7 +119,7 @@ export function Header() {
                     setThemeMenuOpen(false);
                   }}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700',
+                    'w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent/70',
                     theme === 'system' && 'text-primary font-medium'
                   )}
                 >
@@ -133,16 +133,16 @@ export function Header() {
           <div className="relative" ref={userMenuRef}>
             <button
               onClick={() => setUserMenuOpen(!userMenuOpen)}
-              className="flex items-center gap-2 md:gap-3 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="flex items-center gap-2 md:gap-3 p-2 rounded-lg hover:bg-accent/70"
             >
               <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-sm font-medium">
                 {getInitials()}
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                <p className="text-sm font-medium text-foreground">
                   {user?.firstName} {user?.lastName}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-muted-foreground">
                   {user?.role?.name || 'Usuario'}
                 </p>
               </div>
@@ -150,12 +150,12 @@ export function Header() {
             </button>
 
             {userMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 z-50">
-                <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 md:hidden">
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+              <div className="absolute right-0 mt-2 w-56 rounded-lg border border-border bg-popover/80 shadow-mac backdrop-blur supports-[backdrop-filter]:bg-popover/70 py-1 z-50">
+                <div className="px-4 py-3 border-b border-border md:hidden">
+                  <p className="text-sm font-medium text-foreground">
                     {user?.firstName} {user?.lastName}
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{user?.email}</p>
+                  <p className="text-xs text-muted-foreground">{user?.email}</p>
                 </div>
 
                 <div className="py-1">
@@ -164,7 +164,7 @@ export function Header() {
                       setUserMenuOpen(false);
                       router.push('/settings/profile');
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-sm text-foreground hover:bg-accent/70"
                   >
                     <Icon name="user" size={16} />
                     Mi Perfil
@@ -174,14 +174,14 @@ export function Header() {
                       setUserMenuOpen(false);
                       router.push('/settings');
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-sm text-foreground hover:bg-accent/70"
                   >
                     <Icon name="settings" size={16} />
                     Configuración
                   </button>
                 </div>
 
-                <div className="py-1 border-t border-gray-200 dark:border-gray-700">
+                <div className="py-1 border-t border-border">
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"

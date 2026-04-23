@@ -37,6 +37,9 @@ apps/api/prisma/*.db
 apps/api/prisma/*.db-journal
 apps/api/dist
 
+# Runtime uploads (do not commit)
+apps/api/uploads/
+
 # Docker
 docker/node_modules
 
